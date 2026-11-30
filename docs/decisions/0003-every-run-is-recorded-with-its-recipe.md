@@ -26,7 +26,7 @@ interrupted is recorded before the exception propagates.
 
 ## Alternatives
 
-- An optional `log_dir`, as in `simple_101`: runs made without it leave nothing behind, and the
+- An optional `log_dir`, as an earlier prototype had: runs made without it leave nothing behind, and the
   loop carries a `None` check at each write.
 - Returning the trajectory when the run ends: a crash at step 14 would lose steps 1 to 13.
 - poorin-lite's artifact store (`name@version`, cached steps): an agent run on a live world is

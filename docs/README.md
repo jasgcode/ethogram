@@ -36,12 +36,12 @@ past the highest in `decisions/`.
 
 ```markdown
 ---
-date: 2026-10-18
+date: 2026-11-17
 status: adopted
-summary: Muon is the default optimizer
+summary: The model's only action is running a cell in a persistent Python REPL
 ---
 
-# 0002. Muon is the default optimizer
+# 0001. One action: a persistent REPL
 
 ## Decision
 ## Why
@@ -63,10 +63,9 @@ directory name, so a success rate is a count over directories with one fingerpri
 A run counts when its `result.json` holds a verdict. The rate is the runs whose verdict is a
 success over the runs that have a verdict. A run that crashed or was stopped with Ctrl-C has no
 verdict, and neither has a run its grader declined to judge or a directory with no `result.json`:
-these are void. They stay on disk,
-they are left out of both numbers, and their count is written beside the rate (`7 of 10, 2 void`).
-A void run may be repeated with the same recipe, task, and initial state. A graded run is never
-repeated to replace its result (decision 0006).
+these are void. They stay on disk, they are left out of both numbers, and their count is written
+beside the rate (`7 of 10, 2 void`). A void run may be repeated with the same recipe, task, and
+initial state. A graded run is never repeated to replace its result (decision 0006).
 
 A time is reported as the median and the slowest over every graded run of one fingerprint, with
 its limit or the words "no limit", and with how much of it was the model, the endpoint, and the
@@ -79,23 +78,23 @@ is not void; it is left out of the success rate and counted in the safety rates.
 
 ```markdown
 ---
-date: 2026-10-17
+date: 2026-11-27
 status: open
-summary: Does Muon beat Adam at 100M parameters?
+summary: Does a 60 s limit change how often a model checks its pick before done()?
 ---
 
-# Does Muon beat Adam at 100M parameters?
+# Does a 60 s limit change how often a model checks its pick before done()?
 
 ## Question
 ## Log
-### 2026-10-17
+### 2026-11-27
 ## Conclusion
 ```
 
 - `Question`: the hypothesis and how it will be decided.
 - `Log`: dated entries, appended and never edited: what was run, what was seen, what to try next.
-  Name runs by `name@version`, including runs reused from other experiments.
-- `Conclusion`: the answer, citing runs and evaluations. When it is written, set `status: closed`
+  Name runs by their directory name, including runs reused from other experiments.
+- `Conclusion`: the answer, citing runs. When it is written, set `status: closed`
   and replace `summary` with the answer, so the index reads as results. A dead end closes too, and
   says why it stopped.
 

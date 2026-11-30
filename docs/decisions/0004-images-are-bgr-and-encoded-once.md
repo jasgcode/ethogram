@@ -24,7 +24,7 @@ the run directory unchanged.
 
 - RGB arrays: the convention of Pillow and most models, but every camera frame in the first
   project would need a flip at each `show()`.
-- Encoding separately for the API and for the log, as in `simple_101`: the log then held the
+- Encoding separately for the API and for the log, as an earlier prototype did: the log then held the
   full-size frame, not what was sent.
 - Accepting arrays and Pillow images both: a Pillow image is RGB, so the two inputs would
   disagree on channel order.

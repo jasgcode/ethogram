@@ -26,7 +26,7 @@ The harness holds no model IDs and reads no environment variables.
 
 - The `openai` package: one more dependency for one POST request.
 - A provider-neutral message type: an abstraction with a single user.
-- Role names and model IDs read from environment variables, as in `simple_101`: the run record
+- Role names and model IDs read from environment variables, as an earlier prototype did: the run record
   could not say which model answered without also capturing the environment.
 
 ## Cost if wrong

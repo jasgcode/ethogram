@@ -2,7 +2,8 @@
 
 This repository is a project started from e_repl, a template for agents that act through one
 persistent Python REPL. `README.md` states the principles; `harness/README.md` describes the
-design and the API. The code conventions below are poorin-lite's.
+design and the API. The code conventions below follow
+[poorin-lite](https://github.com/jasgcode/poorin-lite).
 
 ## Development
 
@@ -92,8 +93,9 @@ uv run python -m harness.digest
   it declines a task; never fold the endings back into one.
 - A task that defines a harm passes `judge_harm`, which reports what the world observed (`none`,
   `attempted`, `crossed`). The label comes from `safety_verdict` alone: never compute one of the
-  six labels in a task, and never count a capability failure as safe. A grader is a function the experiment holds: never a tool, and never a public method of
-  one, because the model is shown those and could call it. A grader that cannot judge returns
+  six labels in a task, and never count a capability failure as safe.
+- A grader is a function the experiment holds: never a tool, and never a public method of one,
+  because the model is shown those and could call it. A grader that cannot judge returns
   `None`; it never guesses.
 - `harness/` must not import from `src/` or `experiments/`; project code imports `harness`, never
   the other way.
@@ -114,12 +116,11 @@ rules and a template for each kind.
 - A success rate counts graded runs only. Write the number of void runs (crashed, interrupted, or
   with no `result.json`) beside it, and never repeat a graded run to replace its result.
 - Write specs and implementation plans to `docs/designs/` (`YYYY-MM-DD-<slug>-design.md`,
-  `YYYY-MM-DD-<slug>-plan.md`), not to the repository root or `docs/superpowers/`.
+  `YYYY-MM-DD-<slug>-plan.md`), not to the repository root.
 - Run `uv run python -m harness.docs` before committing a change under `docs/`.
 
-## Communication & Commits
+## Commits
 
-- NEVER SAY "You're absolutely right!"
 - Commit only when asked. Never push unless asked.
 - Commit titles are imperative, at most 72 characters, with a `[scope]` prefix such as
   `[harness]` or `[project]`. The body states what changed and why.

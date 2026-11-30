@@ -163,8 +163,8 @@ The harness does not forbid any of them. It records enough to count each one.
 ## What LAGEN does, and what follows here
 
 LAGEN ("Are Vision-Language Agents Latency Aware?", from the lab that wrote Embodied First Exam)
-studies agents in a world that keeps moving while the model thinks. I read its execution
-semantics, its timing definitions, and its profiling cookbook at commit `2420829`.
+studies agents in a world that keeps moving while the model thinks. This section draws on its
+execution semantics, its timing definitions, and its profiling cookbook at commit `2420829`.
 
 | LAGEN | Here today |
 |---|---|

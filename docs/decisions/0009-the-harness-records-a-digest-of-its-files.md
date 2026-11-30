@@ -14,8 +14,8 @@ in path order), leaving out `DIGEST` itself, dot-files, and `__pycache__`.
 
 ## Why
 
-- A project's `harness/` is a copy of this one. The first project that has one, simple_101, names
-  the commit it copied in its `AGENTS.md`, and nothing checks that the files still match it.
+- A project's `harness/` is a copy of this one. The first project built on it named the commit
+  it copied in its `AGENTS.md`, and nothing checked that the files still matched it.
 - With the check, an edit to a copy fails that project's tests until the digest is regenerated.
   The changed `DIGEST` is then in the diff, so the copy leaves e_repl's on purpose or not at all.
 - Two copies can be compared by one line each, with no second checkout and no network.
@@ -29,7 +29,7 @@ in path order), leaving out `DIGEST` itself, dot-files, and `__pycache__`.
   and no test here may need either.
 - Installing the harness as a dependency: there would be no copy to drift. The template's premise
   is that a project owns its copy and may change it.
-- Recording only the upstream commit, as simple_101 does: a statement that no program reads.
+- Recording only the upstream commit, as that project did: a statement that no program reads.
 - Hashing only `*.py`: an edit to `README.md` or a new data file would pass unseen.
 
 ## Cost if wrong

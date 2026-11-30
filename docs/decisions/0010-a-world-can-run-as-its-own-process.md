@@ -37,7 +37,7 @@ shape once, beside the in-process shelf that stays the default:
 
 ## Alternatives
 
-- Files on disk, as simple_101's camera server uses: right for a stream of frames, where a reader
+- Files on disk, as a camera server can use: right for a stream of frames, where a reader
   takes the newest. A pick needs its refusal back, and files would need a request and reply
   protocol built on top.
 - A verdict path guarded by a token: the token would live in the harness's process, where a cell
