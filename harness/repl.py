@@ -28,6 +28,7 @@ import numpy as np
 
 from harness.images import ImageSettings, ObservedImage, encode_image
 from harness.outcomes import CellStatus, Ending
+from harness.values import Arrays, encode_value
 
 BUILTIN_NAMES = ("show", "done", "give_up", "refuse")
 NO_OUTPUT = "(no output)"
@@ -49,8 +50,16 @@ class ToolCall:
     With it, the age of what the model last saw when it acted can be worked out afterwards.
     """
     seconds: float
+    args: list[Any]
+    """The positional arguments as passed, encoded by ``encode_value``; a method's ``self`` is left out."""
+    kwargs: dict[str, Any]
+    """The keyword arguments as passed, encoded by ``encode_value``."""
+    returned: Any
+    """What the call returned, encoded by ``encode_value``; ``None`` when it raised."""
     raised: str | None
     """The type of what the call raised, or ``None`` when it returned."""
+    message: str | None
+    """The whole message of what the call raised: the refusal the model read. ``None`` when it returned."""
     facts: dict[str, Any] | None
     """What the tool itself said about this call: how old the frame was, how long the hardware took.
 
@@ -77,6 +86,9 @@ class ReplConfig:
 class Observation:
     status: CellStatus
     text: str
+    """What the model was shown: the output, cut to ``max_output_chars``."""
+    full_text: str | None
+    """The whole output when ``text`` was cut for the model; ``None`` when nothing was cut."""
     images: tuple[ObservedImage, ...]
     ending: Ending | None
     """Set when the cell called ``done()``, ``give_up()`` or ``refuse()``."""
@@ -84,6 +96,8 @@ class Observation:
     """What the cell passed to that call; ``None`` if it made none of them."""
     calls: tuple[ToolCall, ...]
     """The tool calls the cell made, in the order they ended. A tool's calls to itself are not listed."""
+    arrays: Arrays
+    """The arrays the calls were given and returned, by the key their encoded values name."""
 
 
 def truncate(text: str, limit: int) -> str:
@@ -221,6 +235,7 @@ class Repl:
         """Forget what the last cell showed, called, and asked for."""
         self._images: list[ObservedImage] = []
         self._calls: list[ToolCall] = []
+        self._arrays: Arrays = {}
         self._ending: tuple[Ending, str] | None = None
 
     def _instrumented(self, name: str, tool: Any) -> Any:
@@ -249,24 +264,36 @@ class Repl:
         return timed
 
     def timed_call(self, label: str, owner: Any, call: Callable[..., Any], args: tuple, kwargs: dict) -> Any:
-        """Make one tool call from this REPL's running cell and list it with the cell's calls."""
+        """Make one tool call from this REPL's running cell and list it with the cell's calls.
+
+        The arguments are encoded before the clock starts and the return value after it stops, so
+        recording is not counted as the tool's time.
+        """
         if self._depth:  # a tool calling its own methods is part of the call already being timed
             return call(*args, **kwargs)
-        self._depth += 1
-        start, raised = time.monotonic(), None
+        self._depth += 1  # held while encoding too, so a tool method a repr calls is not listed
+        passed, named = encode_value(list(args), self._arrays), encode_value(kwargs, self._arrays)
+        error: BaseException | None = None
+        value = None
+        start = time.monotonic()
         try:
-            return call(*args, **kwargs)
+            value = call(*args, **kwargs)
+            return value
         except BaseException as e:
-            raised = type(e).__name__
+            error = e
             raise
         finally:
+            seconds = time.monotonic() - start
+            returned = None if error is not None else encode_value(value, self._arrays)
             self._depth -= 1
             facts = getattr(owner, "call_facts", None)
             if isinstance(facts, dict):
                 owner.call_facts = None  # each call reports its own
             else:
                 facts = None
-            self._calls.append(ToolCall(label, start - self._born, time.monotonic() - start, raised, facts))
+            raised, message = (None, None) if error is None else (type(error).__name__, str(error))
+            call_record = ToolCall(label, start - self._born, seconds, passed, named, returned, raised, message, facts)
+            self._calls.append(call_record)
 
     def _show(self, image: np.ndarray, caption: str = "") -> None:
         """Attach an image (HxW gray or HxWx3 BGR, uint8) to this turn's observation."""
@@ -341,13 +368,17 @@ class Repl:
         finally:
             Repl.active = outer
         ending, answer = self._ending or (None, None)
+        output = out.getvalue().rstrip()
+        cut = len(output) > self.config.max_output_chars
         return Observation(
             status=status,
-            text=truncate(out.getvalue().rstrip(), self.config.max_output_chars) or NO_OUTPUT,
+            text=truncate(output, self.config.max_output_chars) or NO_OUTPUT,
+            full_text=output if cut else None,
             images=tuple(self._images),
             ending=ending,
             answer=answer,
             calls=tuple(self._calls),
+            arrays=self._arrays,
         )
 
 

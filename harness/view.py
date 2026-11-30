@@ -56,6 +56,8 @@ CONTENT_SECURITY_POLICY = "default-src 'none'; img-src 'self' data:; style-src '
 """No scripts, no network: a page shows a trace and can do nothing else."""
 REFRESH_SECONDS = 3
 WHOLE_RESPONSE = "The endpoint's whole response"
+WHOLE_OUTPUT = "The whole output (the model was shown it cut)"
+NPZ_MEDIA_TYPE = "application/octet-stream"
 IMAGE_CACHE = "max-age=31536000, immutable"
 """A run's images are written once, so a page that reloads need not fetch them again."""
 ENDING_CALLS = {Outcome.DONE: "done()", Outcome.GAVE_UP: "give_up()", Outcome.REFUSED: "refuse()"}
@@ -216,6 +218,29 @@ def _details(summary: str, text: str, attributes: str = "") -> str:
     return f"<details{attributes}><summary>{_e(summary)}</summary><pre>{_e(text)}</pre></details>"
 
 
+def _value_text(value: Any) -> str:
+    """An encoded call value as a person reads it: an array by its shape, an object by its repr."""
+    if isinstance(value, dict) and "array" in value:
+        return f"array{tuple(value['shape'])} {value['dtype']}"
+    if isinstance(value, dict) and "repr" in value:
+        return str(value["repr"])
+    return json.dumps(value)
+
+
+def call_text(call: dict[str, Any]) -> str:
+    """One tool call: its arguments, time, and what it returned or raised. Runs before version 2 have no arguments."""
+    passed = [_value_text(value) for value in call.get("args", [])]
+    passed += [f"{name}={_value_text(value)}" for name, value in call.get("kwargs", {}).items()]
+    text = f"{call['name']}({', '.join(passed)}) {call['seconds']:.2f} s"
+    if call["raised"]:
+        text += f" raised {call['raised']}" + (f": {call['message']}" if call.get("message") else "")
+    elif call.get("returned") is not None:
+        text += f" -> {_value_text(call['returned'])}"
+    if call.get("facts"):
+        text += f" ({', '.join(f'{name} {value}' for name, value in call['facts'].items())})"
+    return text
+
+
 def _team_block(heading: str, lines: list[str] | None) -> str:
     return f"<h3>{_e(heading)}</h3><pre class='team'>{_e(chr(10).join(lines))}</pre>" if lines else ""
 
@@ -299,13 +324,7 @@ def _step_html(step: dict[str, Any], max_steps: int | None, image_url: Callable[
     ]
     if step.get("time_left") is not None:
         facts.append(f"{step['time_left']:.1f} s left")
-    calls = " · ".join(
-        f"{call['name']} {call['seconds']:.2f} s"
-        + (f" raised {call['raised']}" if call["raised"] else "")
-        + (f" ({', '.join(f'{name} {value}' for name, value in call['facts'].items())})" if call.get("facts") else "")
-        for call in step.get("calls", [])
-    )
-    called = f'<div class="calls">Tool calls: {_e(calls)}</div>' if calls else ""
+    called = "".join(f'<div class="calls">Tool call: {_e(call_text(call))}</div>' for call in step.get("calls", []))
     if usage:
         facts.append(f"{usage.get('prompt_tokens', '?')} tokens in, {usage.get('completion_tokens', '?')} out")
     finish = step_finish_reason(step)
@@ -332,7 +351,7 @@ def _step_html(step: dict[str, Any], max_steps: int | None, image_url: Callable[
         f"<h3>The model wrote</h3>{_reply_html(step)}"
         f"{called}{_team_block('It told its team', step.get('told'))}"
         f'<h3>The model was shown</h3><pre class="{_e(step["status"])}">{_e(step["output"])}</pre>'
-        f"{figures}"
+        f"{_details(WHOLE_OUTPUT, step.get('output_full') or '')}{figures}"
         f"<details><summary>The variables it was shown</summary><pre>{_e(step.get('variables', ''))}</pre></details>"
         f"{_details(WHOLE_RESPONSE, response)}</section>"
     )
@@ -467,6 +486,8 @@ def _handler(runs_dir: Path) -> type[BaseHTTPRequestHandler]:
                 return
             if path.suffix == ".jpg":
                 self._send(IMAGE_MEDIA_TYPE, path.read_bytes(), {"Cache-Control": IMAGE_CACHE})
+            elif path.suffix == ".npz":
+                self._send(NPZ_MEDIA_TYPE, path.read_bytes(), no_store)
             else:
                 self._send("text/plain; charset=utf-8", path.read_bytes(), no_store)
 

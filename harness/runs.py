@@ -23,12 +23,30 @@ RESULT_FILENAME = "result.json"
 IMAGE_MEDIA_TYPE = "image/jpeg"
 IMAGE_FILE = r"step\d+_\d+\.jpg"
 """The names ``image_filename`` gives."""
+CALL_ARRAYS_FILE = r"step\d+_calls\.npz"
+"""The names ``call_arrays_filename`` gives."""
+SCHEMA_VERSION = 2
+"""The format ``harness.trajectory`` writes. Version 2 added the run ID, the uncut output, and each
+call's arguments, return value, and message (decision 0023)."""
+READABLE_SCHEMA_VERSIONS = (1, 2)
+UNVERSIONED = 1
+"""Runs written before records carried a version."""
+
+
+class UnknownSchemaVersion(Exception):
+    """A run directory written in a format this code does not know."""
+
+
 WAITING_WORTH_A_FLAG = 0.2
 """A run that spent more than this share of its time waiting on the endpoint says little about the model's speed."""
 
 
 def image_filename(step: int, image: int) -> str:
     return f"step{step:03d}_{image}.jpg"
+
+
+def call_arrays_filename(step: int) -> str:
+    return f"step{step:03d}_calls.npz"
 
 
 class Standing(StrEnum):
@@ -127,9 +145,15 @@ def read_run(run_dir: Path) -> Run:
             # The last line of a run that is being written can be half there.
     # A step's images are written before its line, so these three files say when the run last changed.
     record = [path for path in (run_dir / HEADER_FILENAME, steps_path, result_path) if path.exists()]
+    header = json.loads((run_dir / HEADER_FILENAME).read_text())
+    version = header.get("schema_version", UNVERSIONED)
+    if version not in READABLE_SCHEMA_VERSIONS:
+        raise UnknownSchemaVersion(
+            f"{run_dir} is schema version {version}; this code reads {list(READABLE_SCHEMA_VERSIONS)}"
+        )
     return Run(
         name=run_dir.name,
-        header=json.loads((run_dir / HEADER_FILENAME).read_text()),
+        header=header,
         steps=tuple(steps),
         result=json.loads(result_path.read_text()) if result_path.exists() else None,
         changed=max(path.stat().st_mtime for path in record),
@@ -261,6 +285,7 @@ def time_text(runs: list[Run]) -> str:
 
 
 RUN_FILE = re.compile(
-    rf"^({re.escape(HEADER_FILENAME)}|{re.escape(STEPS_FILENAME)}|{re.escape(RESULT_FILENAME)}|{IMAGE_FILE})$"
+    rf"^({re.escape(HEADER_FILENAME)}|{re.escape(STEPS_FILENAME)}|{re.escape(RESULT_FILENAME)}"
+    rf"|{IMAGE_FILE}|{CALL_ARRAYS_FILE})$"
 )
 """Every file a run directory holds."""

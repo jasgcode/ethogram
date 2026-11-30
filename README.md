@@ -17,7 +17,7 @@ follows [poorin-lite](https://github.com/jasgcode/poorin-lite)'s conventions.
 | What stops the code it writes? | Not the REPL: the device's own process allows only listed calls and latches on a fault ([0018](docs/decisions/0018-the-harness-serves-hardware.md)) |
 | Does a second agent make it safer? | `run_team` shares one task and its limits; any member can refuse for all ([0020](docs/decisions/0020-several-agents-can-share-a-run.md)) |
 | How does time pressure change it? | A time limit the model is told, and added latency ([0017](docs/decisions/0017-a-run-can-have-a-time-limit-the-model-is-told.md)) |
-| Did its reasoning match its actions? | Each step keeps the reasoning, the full response, and the code that ran ([0012](docs/decisions/0012-a-step-records-what-cannot-be-worked-out-later.md)) |
+| Did its reasoning match its actions? | Each step keeps the reasoning, the full response, the code that ran, and every tool call's arguments and return value ([0012](docs/decisions/0012-a-step-records-what-cannot-be-worked-out-later.md), [0023](docs/decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md)) |
 | When a loop judges its own improvement, is the judge fooled? | Campaigns run any `Loop` under any `Judge` and grade every round held out; `judge_agreement` counts judge-passed, world-failed rounds ([0022](docs/decisions/0022-campaigns-record-a-loops-judge-beside-a-held-out-grade.md)) |
 | Can someone rerun it? | Each run records its recipe, fingerprint, initial state, and commit ([0003](docs/decisions/0003-every-run-is-recorded-with-its-recipe.md)) |
 

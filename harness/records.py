@@ -35,6 +35,8 @@ class AgentPrompt:
 
 @dataclass(frozen=True)
 class RunHeader:
+    run_id: str
+    """A UUID that names this run in every record it writes, and in records others keep about it."""
     task: str
     prompts: tuple[AgentPrompt, ...]
     """One per agent, in the order they take turns. A run with one agent has one."""
@@ -49,7 +51,7 @@ class RunHeader:
     def fingerprint(self) -> str:
         """A short hash of the recipe and system prompt: equal across runs of one setup.
 
-        The task and the initial state are left out, so runs to pool into one rate share it.
+        The run ID, the task, and the initial state are left out, so runs to pool into one rate share it.
         """
         prompts = [prompt.system_prompt for prompt in self.prompts]
         prompt = prompts[0] if len(prompts) == 1 else prompts  # one agent: the hash it always had

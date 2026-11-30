@@ -67,6 +67,9 @@ uv run python -m harness.digest
 - `harness/` reads no environment variables and holds no model IDs. A command in `experiments/`
   reads the environment once and passes values in.
 - Every run goes through a `Recorder`. Never add a path through the loop that skips it.
+- A change to what a run directory holds bumps `SCHEMA_VERSION` in `harness/runs.py`, adds the old
+  version to `READABLE_SCHEMA_VERSIONS`, comes with a decision, and has a test that reads a run in
+  the previous format.
 - A record keeps everything the model wrote, thought, and was shown. Never drop or shorten text
   before it is recorded; shorten it for the model, and record what was sent and what came back.
 - A team is agents taking turns in the one loop. Never run agents at the same time in one

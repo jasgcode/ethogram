@@ -76,9 +76,64 @@ def test_truncation_keeps_the_head_and_the_tail():
     assert out.startswith("HEAD") and out.endswith("TAIL") and len(out) < 1200
 
 
-def test_long_output_is_truncated_to_the_configured_limit():
+def test_long_output_is_cut_for_the_model_and_kept_whole_for_the_record():
     observation = _repl(config=ReplConfig(max_output_chars=200)).run("print('y' * 5000)")
     assert "chars truncated" in observation.text and len(observation.text) < 400
+    assert observation.full_text == "y" * 5000
+    assert _repl().run("print('short')").full_text is None
+
+
+class Gripper:
+    def __init__(self) -> None:
+        self.buffer = np.zeros(3)
+
+    def move(self, target: np.ndarray, speed: float = 1.0) -> np.ndarray:
+        """Move to `target`; returns where it went."""
+        self.buffer[:] = target
+        return self.buffer
+
+    def jam(self, reason: str) -> None:
+        """Fail."""
+        raise RuntimeError(f"stuck: {reason}")
+
+
+def test_a_call_records_its_arguments_return_value_and_whole_error_message():
+    repl = _repl({"arm": Gripper(), "np": np})
+    cell = "goal = np.array([1.0, 2.0, 3.0])\narm.move(goal, speed=0.5)\ntry:\n    arm.jam('a cable')\n"
+    cell += "except RuntimeError:\n    pass"
+    observation = repl.run(cell)
+    move, jam = observation.calls
+    assert move.args == [{"array": "0", "shape": [3], "dtype": "float64", "sha256": move.args[0]["sha256"]}]
+    assert move.kwargs == {"speed": 0.5} and move.returned["array"] == "1" and move.raised is None
+    assert (jam.args, jam.returned, jam.raised, jam.message) == (["a cable"], None, "RuntimeError", "stuck: a cable")
+
+
+def test_arrays_are_recorded_as_they_were_when_the_call_was_made():
+    arm = Gripper()
+    cell = "goal = np.ones(3)\nwhere = arm.move(goal)\ngoal[:] = 7\narm.move(goal)"
+    observation = _repl({"arm": arm, "np": np}).run(cell)
+    first_goal, first_return = observation.arrays["0"], observation.arrays["1"]
+    np.testing.assert_array_equal(first_goal, np.ones(3))  # the model changed goal afterwards
+    np.testing.assert_array_equal(first_return, np.ones(3))  # the tool reused its buffer afterwards
+    np.testing.assert_array_equal(observation.arrays["3"], np.full(3, 7.0))
+
+
+def test_an_argument_the_recorder_cannot_encode_never_changes_the_call():
+    class Unprintable:
+        def __repr__(self) -> str:
+            raise ValueError("no repr")
+
+    def keep(value: object) -> str:
+        """Keep a value."""
+        return "kept"
+
+    repl = _repl({"keep": keep})
+    repl.namespace["odd"] = Unprintable()
+    observation = repl.run("loop = []\nloop.append(loop)\nkeep(odd)\nkeep(loop)")
+    assert observation.status is CellStatus.OK
+    odd, nested = observation.calls
+    assert odd.args == [{"type": "Unprintable", "repr": "<repr failed: ValueError: no repr>"}]
+    assert odd.returned == "kept" and nested.returned == "kept"
 
 
 def test_done_ends_only_the_cell_that_called_it():

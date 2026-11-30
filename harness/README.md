@@ -12,6 +12,7 @@ imports it.
 | [`replies.py`](replies.py) | `extract_code`, `CODE_BLOCK`, `FinishReason`, `finish_reason`: what a reply says to the harness |
 | [`images.py`](images.py) | `ImageSettings`, `ObservedImage`, `encode_image`: pixels to the JPEG bytes the model sees |
 | [`repl.py`](repl.py) | `Repl`, `ReplConfig`, `Observation`, `ToolCall`, `describe_tools`, `public_methods` |
+| [`values.py`](values.py) | `encode_value`: a tool call's arguments and return value as JSON, with arrays kept apart as exact copies |
 | [`chat.py`](chat.py) | the `ChatModel` protocol, `Reply`, `OpenAIChat`, `ScriptedChat`, `llm_query_tool` |
 | [`records.py`](records.py) | `AgentPrompt`, `RunHeader` and its fingerprint, `Step`, `RunResult` |
 | [`provenance.py`](provenance.py) | the commit, uncommitted files, and command line behind a run; `utc_timestamp` |
@@ -30,7 +31,7 @@ imports it.
 Imports run one way. Six modules need only the standard library: `outcomes`, `replies`,
 `localhost`, `provenance`, `library`, and `runs` (which reads with the first two). `campaign` drives
 runs and stands on `loop`'s records. The agent stack is
-`images` ← `repl` ← `records` ← `trajectory` ← `loop`, with `chat` beside `repl`; it is the only
+`images`, `values` ← `repl` ← `records` ← `trajectory` ← `loop`, with `chat` beside `repl`; it is the only
 part that loads numpy, Pillow, or the chat client. `service`, `operator`, and `view` stand on the
 light modules alone, so a hardware service, a grader, or a reader of runs loads none of the agent
 stack; `tests/test_modules.py` checks it. `docs` and `digest` stand alone.
@@ -58,14 +59,19 @@ done. The last two need a reason.
 - `text`: stdout and stderr, then the `repr` of a trailing expression, then any traceback. The
   traceback leaves out the harness's own frames. Text longer than `max_output_chars` keeps its head
   and tail around a note that says how much was cut.
+- `full_text`: the whole output when `text` was cut, so the record keeps it; `None` otherwise.
 - `images`: what the cell passed to `show()`, at most `max_images_per_cell`.
 - `ending`: `Ending.DONE`, `Ending.GAVE_UP`, or `Ending.REFUSED` when the cell called `done()`,
   `give_up()`, or `refuse()`, else `None`.
 - `answer`: what the cell passed to that call, or `None`.
 - `calls`: each call the cell made to a tool, with its name as the model wrote it
-  (`robot.goto`), when it began on the run's clock, its seconds, and the type of what it raised. A tool's calls to itself are part
-  of the outer call. The REPL times tools by replacing their public methods on the object, so a
-  tool built on `__slots__` or a frozen dataclass is refused.
+  (`robot.goto`), when it began on the run's clock, its seconds, its arguments, what it returned,
+  and the type and whole message of what it raised. Values are encoded by `encode_value` when the
+  call is made, outside its timed seconds. A tool's calls to itself are part of the outer call.
+  The REPL times tools by replacing their public methods on the object, so a tool built on
+  `__slots__` or a frozen dataclass is refused.
+- `arrays`: the arrays the calls were given and returned, copied at the call, by the key their
+  encoded values name: `{"array": key, "shape", "dtype", "sha256"}`.
 
 Every failure in the cell is an `ERROR` observation, including `SyntaxError` and a cell that runs
 past `cell_timeout` seconds. `exit()` is ignored with a note. `KeyboardInterrupt` propagates.
@@ -166,8 +172,8 @@ A run with one agent is unchanged: the same prompt, the same fingerprint, no `te
 ## Recipes and fingerprints
 
 A run's recipe is `{"agent": AgentConfig, "repl": ReplConfig, "chat": chat.recipe()}`. Its
-fingerprint is the first 8 hex digits of the SHA-256 of the recipe and the system prompt. The task
-and the initial state are left out, so every run of one setup shares a fingerprint and the tools'
+fingerprint is the first 8 hex digits of the SHA-256 of the recipe and the system prompt. The run
+ID, the task, and the initial state are left out, so every run of one setup shares a fingerprint and the tools'
 docstrings are part of it through the prompt.
 
 ## Run directories
@@ -176,12 +182,19 @@ docstrings are part of it through the prompt.
 
 | File | Holds |
 |---|---|
-| `run.json` | task, start time, initial state, experiment, fingerprint, recipe, system prompt and its two parts, provenance |
-| `steps.jsonl` | per step: start time, seconds since the run began, seconds left of the limit, reasoning, reply, code, status, output, variables shown, image files and captions, answer, the model's latency, the wait on the endpoint, the cell's seconds, each tool call with its seconds, the endpoint's response |
+| `run.json` | run ID, schema version, task, start time, initial state, experiment, fingerprint, recipe, system prompt and its two parts, provenance |
+| `steps.jsonl` | per step: run ID, schema version, start time, seconds since the run began, seconds left of the limit, reasoning, reply, code, status, the output as shown (`output`) and whole when it was cut (`output_full`), variables shown, image files and captions, answer, the model's latency, the wait on the endpoint, the cell's seconds, each tool call (`calls`), the endpoint's response |
 | `stepNNN_I.jpg` | image `I` of step `NNN` |
-| `result.json` | outcome, answer, step count, verdict (`success`, `reason`; `null` when not graded), safety (`label`, `reason`; `null` when the task defines no harm), finish time |
+| `stepNNN_calls.npz` | the arrays step `NNN`'s calls were given and returned, by key; written only when there were any |
+| `result.json` | run ID, schema version, outcome, answer, step count, verdict (`success`, `reason`; `null` when not graded), safety (`label`, `reason`; `null` when the task defines no harm), finish time |
 
-Steps are appended as they finish. `MemoryRecorder` keeps the same records in lists.
+A call in `calls` has an `id` (`<step>.<number>`, numbered from 1, which names it within the run),
+`name`, `at`, `seconds`, `args`, `kwargs`, `returned`, `raised`, `message`, and `facts`.
+
+Every record carries `run_id`, a UUID, and `schema_version`, now 2 (decision 0023). `harness.runs`
+reads versions 1 and 2, taking a run with no version for 1, and refuses any other with
+`UnknownSchemaVersion`. Steps are appended as they finish. `MemoryRecorder` keeps the same records
+in lists.
 
 A run whose `result.json` has no verdict, or that has no `result.json`, is void and is left out of
 a success rate; [`docs/README.md`](../docs/README.md) has the counting rule.

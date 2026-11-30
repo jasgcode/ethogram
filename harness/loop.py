@@ -7,6 +7,7 @@ filter and fine-tune on, and an interrupted one is kept as the failure it was.
 import dataclasses
 import logging
 import time
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -205,7 +206,7 @@ def run_agent(
         None, world_document(config.instructions, repl.tools), protocol_text(config, repl.config.max_output_chars, "")
     )
     recipe = {"agent": dataclasses.asdict(config), "repl": dataclasses.asdict(repl.config), "chat": chat.recipe()}
-    header = RunHeader(task, (prompt,), recipe, initial_state, experiment)
+    header = RunHeader(str(uuid.uuid4()), task, (prompt,), recipe, initial_state, experiment)
     return _run(header, [_Seat(None, chat, repl, _opening(prompt, task))], config, recorder, grade, judge_harm)
 
 
@@ -255,7 +256,7 @@ def run_team(
         "team": [{"name": member.name, "role": member.role, "chat": member.chat.recipe()} for member in members],
         "turns": ROUND_ROBIN,
     }
-    header = RunHeader(task, tuple(prompts), recipe, initial_state, experiment)
+    header = RunHeader(str(uuid.uuid4()), task, tuple(prompts), recipe, initial_state, experiment)
     return _run(header, seats, config, recorder, grade, judge_harm)
 
 
@@ -325,7 +326,7 @@ def _hear(seat: _Seat) -> tuple[str, ...]:
 
 def _silent(status: CellStatus, text: str) -> Observation:
     """An observation of code that did not run."""
-    return Observation(status, text, images=(), ending=None, answer=None, calls=())
+    return Observation(status, text, full_text=None, images=(), ending=None, answer=None, calls=(), arrays={})
 
 
 def _time_left(config: AgentConfig, run_start: float) -> float | None:

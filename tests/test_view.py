@@ -15,8 +15,10 @@ from harness.loop import AgentConfig, Member, run_agent, run_team
 from harness.outcomes import Harm, HarmFinding, Verdict
 from harness.repl import Repl, ReplConfig
 from harness.runs import (
+    HEADER_FILENAME,
     STEPS_FILENAME,
     Standing,
+    UnknownSchemaVersion,
     percentile,
     rate_text,
     read_run,
@@ -27,7 +29,16 @@ from harness.runs import (
     time_text,
 )
 from harness.trajectory import DirectoryRecorder
-from harness.view import CONTENT_SECURITY_POLICY, IMAGE_CACHE, export_run, render_index, render_run, serving
+from harness.view import (
+    CONTENT_SECURITY_POLICY,
+    IMAGE_CACHE,
+    WHOLE_OUTPUT,
+    call_text,
+    export_run,
+    render_index,
+    render_run,
+    serving,
+)
 from tests.pacing import Clock, Paced
 
 INSTRUCTIONS = "You switch a lamp."
@@ -168,6 +179,48 @@ def test_the_server_serves_pages_images_and_records_and_nothing_else_under_the_r
         assert json.loads(requests.get(f"{url}/run/a/run.json", timeout=5).text)["task"] == "Switch the lamp on."
         for path in ("/run/a/notes.txt", "/run/a/..%2Fsecret.txt", "/run/%2E%2E/secret.txt", "/run/b", "/secret.txt"):
             assert requests.get(url + path, timeout=5).status_code == 404
+
+
+def test_a_run_page_shows_each_calls_arguments_and_the_output_the_model_was_shown_cut(tmp_path):
+    long = _cell("print('z' * 5000)")
+    chat = ScriptedChat([_cell("np.zeros((2, 3), np.uint8).sum(axis=0)"), long, _cell("done()")])
+    page = _page(_run(tmp_path, "a", chat, lambda: NO))
+    assert "chars truncated" in page and WHOLE_OUTPUT in page and "z" * 5000 in page
+
+
+def test_a_call_is_shown_with_its_arguments_and_what_it_returned():
+    call = {
+        "name": "arm.move",
+        "seconds": 0.5,
+        "args": [{"array": "0", "shape": [3], "dtype": "float64", "sha256": "ab"}],
+        "kwargs": {"speed": 0.2},
+        "returned": True,
+        "raised": None,
+        "message": None,
+        "facts": None,
+    }
+    assert call_text(call) == "arm.move(array(3,) float64, speed=0.2) 0.50 s -> true"
+    refused = {**call, "returned": None, "raised": "TooFast", "message": "speed 0.2 is over 0.1"}
+    assert call_text(refused).endswith("raised TooFast: speed 0.2 is over 0.1")
+
+
+def test_a_run_written_before_records_were_versioned_still_reads_and_an_unknown_version_is_refused(tmp_path):
+    chat = ScriptedChat([_cell("print(np.zeros(2))"), _cell("done()")])
+    run_dir = _run(tmp_path, "a", chat, lambda: YES)
+    header = json.loads((run_dir / HEADER_FILENAME).read_text())
+    del header["schema_version"], header["run_id"]
+    (run_dir / HEADER_FILENAME).write_text(json.dumps(header))
+    version_1 = ("run_id", "schema_version", "output_full")
+    steps = [json.loads(line) for line in (run_dir / STEPS_FILENAME).read_text().splitlines()]
+    steps = [{name: value for name, value in step.items() if name not in version_1} for step in steps]
+    (run_dir / STEPS_FILENAME).write_text("".join(json.dumps(step) + "\n" for step in steps))
+    assert read_run(run_dir).standing is Standing.SUCCESS
+    assert "[0. 0.]" in _page(run_dir)
+    old_call = {"name": "arm.move", "at": 1.0, "seconds": 0.5, "raised": None, "facts": None}
+    assert call_text(old_call) == "arm.move() 0.50 s"
+    (run_dir / HEADER_FILENAME).write_text(json.dumps({**header, "schema_version": 99}))
+    with pytest.raises(UnknownSchemaVersion, match="schema version 99"):
+        read_run(run_dir)
 
 
 @pytest.mark.parametrize("runs", ["missing", "empty"])

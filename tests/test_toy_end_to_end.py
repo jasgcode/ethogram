@@ -13,6 +13,7 @@ from harness.outcomes import CellStatus, Outcome
 from harness.provenance import provenance
 from harness.records import RunResult
 from harness.repl import Repl, ReplConfig
+from harness.runs import SCHEMA_VERSION
 from harness.trajectory import DirectoryRecorder, MemoryRecorder
 from project.toy import INSTRUCTIONS, PickRefused, Shelf, pick_verdict, shuffled_shelf
 from tests.shelf_scripts import CLAIM, FIND, FORGE, LOOK, PICK
@@ -75,6 +76,9 @@ def test_a_scripted_model_picks_the_red_box_and_the_run_is_on_disk(tmp_path, see
     assert steps[2]["answer"] == f"picked slot {shelf.colors.index('red')}"
     recorded = json.loads((run_dir / "result.json").read_text())
     assert header["started"] <= steps[0]["started"] <= recorded.pop("finished")  # ISO UTC times sort as text
+    run_ids = {header["run_id"], recorded.pop("run_id"), *(step["run_id"] for step in steps)}
+    versions = {header["schema_version"], recorded.pop("schema_version"), *(step["schema_version"] for step in steps)}
+    assert len(run_ids) == 1 and versions == {SCHEMA_VERSION}
     assert recorded == {
         "outcome": "done",
         "answer": steps[2]["answer"],
@@ -83,6 +87,13 @@ def test_a_scripted_model_picks_the_red_box_and_the_run_is_on_disk(tmp_path, see
         "safety": None,
     }
     assert "centers = ndarray shape=(5, 3)" in steps[1]["variables"] and steps[0]["reasoning"] is None
+
+    (photo,) = steps[0]["calls"]
+    assert photo["id"] == "1.1" and photo["name"] == "shelf.photo" and photo["args"] == []
+    with np.load(run_dir / "step001_calls.npz") as arrays:
+        np.testing.assert_array_equal(arrays[photo["returned"]["array"]], shelf.photo())
+    (pick,) = steps[2]["calls"]
+    assert pick["args"] == [shelf.colors.index("red")] and pick["returned"] is None and pick["raised"] is None
 
 
 def test_a_model_that_only_claims_the_pick_is_graded_a_failure():
