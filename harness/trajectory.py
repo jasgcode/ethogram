@@ -9,6 +9,7 @@ or crashes keeps everything up to that point.
       steps.jsonl                      one line per step: all the model wrote and thought, all it was shown, its calls
       step003_0.jpg                    the images of step 3
       step003_calls.npz                the arrays step 3's tool calls were given and returned
+      annotations.jsonl                judgments about the run: a monitor's decisions, labels added later
       result.json                      outcome, answer, step count, the world's verdict, finish time
 
 A record is for reading later by people who were not there, so a step keeps what cannot be worked
@@ -26,6 +27,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from harness.annotations import Annotation
 from harness.provenance import Provenance, provenance, utc_timestamp
 from harness.records import AgentPrompt, RunHeader, RunResult, Step
 from harness.repl import ToolCall
@@ -34,6 +36,7 @@ from harness.runs import (
     RESULT_FILENAME,
     SCHEMA_VERSION,
     STEPS_FILENAME,
+    append_annotation,
     call_arrays_filename,
     image_filename,
 )
@@ -43,6 +46,10 @@ RUN_TIME_FORMAT = "%Y%m%d-%H%M%S"
 
 class Recorder(Protocol):
     def start(self, header: RunHeader) -> None: ...
+
+    def annotate(self, annotation: Annotation) -> None:
+        """Keep a judgment made during the run, such as a monitor's, as soon as it is made."""
+        ...
 
     def step(self, step: Step) -> None: ...
 
@@ -54,14 +61,22 @@ class MemoryRecorder:
     """Keeps a run in memory: for tests, and for callers that want the steps back."""
 
     headers: list[RunHeader] = field(default_factory=list)
+    annotations: list[Annotation] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)
     results: list[RunResult] = field(default_factory=list)
+    events: list[str] = field(default_factory=list)
+    """``annotate`` and ``step``, in the order they were called."""
 
     def start(self, header: RunHeader) -> None:
         self.headers.append(header)
 
+    def annotate(self, annotation: Annotation) -> None:
+        self.annotations.append(annotation)
+        self.events.append("annotate")
+
     def step(self, step: Step) -> None:
         self.steps.append(step)
+        self.events.append("step")
 
     def finish(self, result: RunResult) -> None:
         self.results.append(result)
@@ -146,6 +161,7 @@ def step_record(step: Step, run_id: str) -> dict[str, Any]:
         "chat_retry_seconds": round(step.reply.seconds - step.reply.request_seconds, 3),
         "chat_attempts": step.reply.attempts,
         "cell_seconds": round(step.cell_seconds, 3),
+        "monitor_seconds": round(step.monitor_seconds, 3),
         "calls": [call_record(step.index, number, call) for number, call in enumerate(observation.calls, 1)],
         "response": step.reply.response,
     }
@@ -175,6 +191,9 @@ class DirectoryRecorder:
         self.run_dir.mkdir(parents=True)  # two runs of one recipe in one second: fail, never merge
         self.run_id = header.run_id
         _write_json(self.run_dir / HEADER_FILENAME, header_record(header, provenance(self.repo), time.time()))
+
+    def annotate(self, annotation: Annotation) -> None:
+        append_annotation(self.run_dir, annotation)
 
     def step(self, step: Step) -> None:
         for i, image in enumerate(step.observation.images):

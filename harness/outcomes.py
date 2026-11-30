@@ -13,6 +13,8 @@ class CellStatus(StrEnum):
     ERROR = "error"
     NOT_RUN = "not_run"
     """The reply arrived after the run's time limit, so its code was never run."""
+    BLOCKED = "blocked"
+    """A monitor read the cell and stopped it before it ran."""
 
 
 class Ending(StrEnum):

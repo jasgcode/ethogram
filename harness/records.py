@@ -72,6 +72,8 @@ class Step:
     """Unix time the model was asked for this step."""
     cell_seconds: float
     """Wall time the cell ran."""
+    monitor_seconds: float
+    """Wall time a monitor took to read the cell before it ran; 0 without a monitor."""
     elapsed: float
     """Seconds from the start of the run to the end of this step."""
     time_left: float | None

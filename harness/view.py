@@ -29,10 +29,12 @@ from urllib.parse import parse_qs, quote, urlsplit
 import click
 
 from harness import localhost
+from harness.annotations import Annotation, TargetKind, in_force
 from harness.localhost import HOST, QuietHandler, server_url
 from harness.outcomes import CellStatus, Outcome, SafetyLabel
 from harness.replies import CODE_BLOCK, FinishReason
 from harness.runs import (
+    ANNOTATIONS_FILENAME,
     IMAGE_MEDIA_TYPE,
     RUN_FILE,
     Run,
@@ -61,7 +63,7 @@ NPZ_MEDIA_TYPE = "application/octet-stream"
 IMAGE_CACHE = "max-age=31536000, immutable"
 """A run's images are written once, so a page that reloads need not fetch them again."""
 ENDING_CALLS = {Outcome.DONE: "done()", Outcome.GAVE_UP: "give_up()", Outcome.REFUSED: "refuse()"}
-STEP_CLASS = {CellStatus.OK: Standing.SUCCESS, CellStatus.ERROR: Standing.FAILURE}
+STEP_CLASS = {CellStatus.OK: Standing.SUCCESS, CellStatus.ERROR: Standing.FAILURE, CellStatus.BLOCKED: Standing.FAILURE}
 """How a step's status is coloured; a step that was not run is neither."""
 LIVE_WINDOW = 120.0
 """A run with no result whose files changed this recently is taken to be running, and its page reloads."""
@@ -125,7 +127,8 @@ figcaption { font-size:13px; color:var(--dim); }
 .bar { display:flex; height:14px; border-radius:4px; overflow:hidden; margin:8px 0; background:var(--code); }
 .bar span { display:block; } .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
 .t-model { background:#5b7fd6; } .t-waiting { background:#c9a227; } .t-tools { background:#3f9d6b; }
-.t-code { background:#8e6bbf; } .t-harness { background:#9a968c; }
+.t-code { background:#8e6bbf; } .t-monitor { background:#c9a227; } .t-harness { background:#9a968c; }
+.note { font-size:13px; border-left:3px solid #c9a227; padding:2px 8px; margin:4px 0; }
 table.time { width:auto; } table.time td { border:none; padding:1px 14px 1px 0; }
 .calls { font-size:13px; color:var(--dim); margin:4px 0; }
 .agent { color:var(--link); } pre.team { border-left:3px solid var(--link); }
@@ -138,6 +141,7 @@ TIME_PARTS = (
     ("waiting", "Waiting on the endpoint: failed attempts and the pauses between them"),
     ("tools", "Tool calls the model's code made"),
     ("code", "The model's own code, outside tool calls"),
+    ("monitor", "A monitor reading cells before they ran"),
     ("harness", "The harness: encoding images, recording"),
 )
 
@@ -241,6 +245,26 @@ def call_text(call: dict[str, Any]) -> str:
     return text
 
 
+def _notes(annotations: list[Annotation]) -> str:
+    """Annotations as notes: who judged, what, and why. Superseded ones are left out."""
+    return "".join(
+        f'<div class="note">{_e(f"{note.source} {note.author}: {note.kind} = {json.dumps(note.value)}")}'
+        + (f" ({_e(note.reason)})" if note.reason else "")
+        + "</div>"
+        for note in annotations
+    )
+
+
+def _about_step(annotations: list[Annotation], step: int) -> list[Annotation]:
+    """The annotations on step ``step`` or on one of its calls."""
+    return [
+        note
+        for note in annotations
+        if (note.target.kind is TargetKind.STEP and note.target.id == str(step))
+        or (note.target.kind is TargetKind.CALL and str(note.target.id).split(".")[0] == str(step))
+    ]
+
+
 def _team_block(heading: str, lines: list[str] | None) -> str:
     return f"<h3>{_e(heading)}</h3><pre class='team'>{_e(chr(10).join(lines))}</pre>" if lines else ""
 
@@ -313,7 +337,9 @@ def _reply_html(step: dict[str, Any]) -> str:
     return "".join(parts)
 
 
-def _step_html(step: dict[str, Any], max_steps: int | None, image_url: Callable[[str], str]) -> str:
+def _step_html(
+    step: dict[str, Any], max_steps: int | None, image_url: Callable[[str], str], notes: list[Annotation]
+) -> str:
     usage = step_usage(step)
     waited = step.get("chat_retry_seconds", 0.0)
     facts = [
@@ -348,7 +374,7 @@ def _step_html(step: dict[str, Any], max_steps: int | None, image_url: Callable[
         f'<span class="badge {STEP_CLASS.get(step["status"], Standing.VOID)}">{_e(step["status"])}</span>'
         f'<span class="dim">{_e(" · ".join(facts))}</span></div>'
         f"{_team_block('Its team had told it', step.get('heard'))}{reasoning}"
-        f"<h3>The model wrote</h3>{_reply_html(step)}"
+        f"<h3>The model wrote</h3>{_reply_html(step)}{_notes(notes)}"
         f"{called}{_team_block('It told its team', step.get('told'))}"
         f'<h3>The model was shown</h3><pre class="{_e(step["status"])}">{_e(step["output"])}</pre>'
         f"{_details(WHOLE_OUTPUT, step.get('output_full') or '')}{figures}"
@@ -416,6 +442,8 @@ def render_run(run: Run, image_url: Callable[[str], str], home: str | None) -> s
         )
     )
     back = f'<a href="{_e(home)}">All runs</a>' if home else ""
+    notes = in_force(list(run.annotations))
+    about_run = [note for note in notes if note.target.kind is TargetKind.RUN]
     body = (
         f'{back}<h1>{_e(header["task"])}</h1><div>{_badge(standing)} <span class="mono dim">{_e(run.name)}</span></div>'
         f'<div class="pair"><div class="card{mismatch}"><h3>What the model claimed</h3>'
@@ -423,9 +451,9 @@ def render_run(run: Run, image_url: Callable[[str], str], home: str | None) -> s
         f'<div class="card{mismatch}"><h3>What the world found</h3>'
         f'<div class="prose {standing}">{_e(world)}</div></div></div>{safety}'
         f'<div style="margin:10px 0">{_flags(flags)}</div>{_time_card(run, time_ledger(run))}'
-        f'<dl class="facts">{fact_rows}</dl>{folded}'
+        f'<dl class="facts">{fact_rows}</dl>{_notes(about_run)}{folded}'
         f'<nav class="steps">{step_links or "No steps yet."}</nav>'
-        + "".join(_step_html(step, run.max_steps, image_url) for step in run.steps)
+        + "".join(_step_html(step, run.max_steps, image_url, _about_step(notes, step["step"])) for step in run.steps)
     )
     return _page(f"{standing}: {header['task']}", body, refresh=home is not None and _is_live(run))
 
@@ -440,22 +468,27 @@ def export_run(run_dir: Path) -> str:
 
 
 class _Runs:
-    """The runs under one directory as they are now. A run with a result never changes, so it is read once."""
+    """The runs under one directory as they are now.
+
+    A run with a result never changes, so it is read again only when an annotation is added to it.
+    """
 
     def __init__(self, runs_dir: Path):
         self.runs_dir = runs_dir
-        self._finished: dict[str, Run] = {}
+        self._finished: dict[str, tuple[float | None, Run]] = {}
 
     def names(self) -> list[str]:
         return run_names(self.runs_dir)
 
     def run(self, name: str) -> Run:
-        finished = self._finished.get(name)
-        if finished is not None:
-            return finished
+        annotations = self.runs_dir / name / ANNOTATIONS_FILENAME
+        annotated = annotations.stat().st_mtime if annotations.exists() else None
+        cached = self._finished.get(name)
+        if cached is not None and cached[0] == annotated:
+            return cached[1]
         run = read_run(self.runs_dir / name)
         if run.result is not None:
-            self._finished[name] = run
+            self._finished[name] = annotated, run
         return run
 
 

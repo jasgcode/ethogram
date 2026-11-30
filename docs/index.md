@@ -10,6 +10,7 @@ None.
 | Date | Kind | Document | Summary |
 |---|---|---|---|
 | 2026-11-30 | decision | [0023](decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md) | A step records each tool call's arguments, return value, and message, and the uncut output; records carry a run ID |
+| 2026-11-30 | decision | [0024](decisions/0024-monitors-read-cells-first-and-judgments-are-annotations.md) | A monitor can read each cell before it runs and block it; its decisions and every later judgment are annotations |
 | 2026-11-26 | decision | [0012](decisions/0012-a-step-records-what-cannot-be-worked-out-later.md) | A step records the model's reasoning, the endpoint's whole response, the times, and all the model was shown |
 | 2026-11-26 | decision | [0013](decisions/0013-traces-are-read-through-a-viewer-with-no-scripts.md) | Run directories are read through a local viewer that escapes all model text and carries no scripts |
 | 2026-11-26 | decision | [0014](decisions/0014-give-up-ends-a-run-without-a-claim-of-success.md) | give_up(reason) ends a run beside done(), so a false claim of success can be told from an honest stop |

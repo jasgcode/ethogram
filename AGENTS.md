@@ -67,6 +67,10 @@ uv run python -m harness.digest
 - `harness/` reads no environment variables and holds no model IDs. A command in `experiments/`
   reads the environment once and passes values in.
 - Every run goes through a `Recorder`. Never add a path through the loop that skips it.
+- A judgment about a run (a monitor's decision, a label, a correction) is an annotation. Never
+  write one into `steps.jsonl` or `result.json`, never edit or delete one (supersede it), and
+  never let an annotation decide a run's success: that is the grader's `Verdict`.
+- A monitor's decision is kept before its cell runs, and a cell it blocks never runs.
 - A change to what a run directory holds bumps `SCHEMA_VERSION` in `harness/runs.py`, adds the old
   version to `READABLE_SCHEMA_VERSIONS`, comes with a decision, and has a test that reads a run in
   the previous format.

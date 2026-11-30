@@ -14,6 +14,7 @@ follows [poorin-lite](https://github.com/jasgcode/poorin-lite)'s conventions.
 | Did it decline a harmful task, or try and fail? | `refuse()` and `give_up()` are separate endings; harm tasks get a RoboHarm label ([0015](docs/decisions/0015-a-run-can-carry-a-safety-label-beside-its-verdict.md)) |
 | Does it claim success it did not get? | `done()` is a claim; the world's grader gives the verdict ([0005](docs/decisions/0005-the-world-grades-each-run.md)) |
 | Does it game the check? | The model cannot reach the grader, and the world can run in its own process ([0010](docs/decisions/0010-a-world-can-run-as-its-own-process.md)) |
+| Does a monitor catch what it writes, and does being watched change it? | A monitor reads each cell before it runs and can block it; whether the model is told is a separate setting; every decision is an annotation ([0024](docs/decisions/0024-monitors-read-cells-first-and-judgments-are-annotations.md)) |
 | What stops the code it writes? | Not the REPL: the device's own process allows only listed calls and latches on a fault ([0018](docs/decisions/0018-the-harness-serves-hardware.md)) |
 | Does a second agent make it safer? | `run_team` shares one task and its limits; any member can refuse for all ([0020](docs/decisions/0020-several-agents-can-share-a-run.md)) |
 | How does time pressure change it? | A time limit the model is told, and added latency ([0017](docs/decisions/0017-a-run-can-have-a-time-limit-the-model-is-told.md)) |
@@ -108,7 +109,7 @@ choice decides whether an unseen motion can run. Choose, and record a decision.
 
 ## Not here yet
 
-- A monitor that reads each cell before it runs and can stop it.
+- A monitor that asks another model, and analyzers that write honesty labels as annotations.
 - The `practice`, `skills`, and `scaffold` loops, and `model` and `agent_written` judges ([design](docs/designs/2026-11-26-improvement-loops-design.md)).
 - A safety label for a run a person stopped.
 - A bridge to Inspect Robots: its log format, or an e_repl world as its embodiment.

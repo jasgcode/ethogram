@@ -24,12 +24,15 @@ imports it.
 | [`digest.py`](digest.py) | the digest of these files that [`DIGEST`](DIGEST) records |
 | [`view.py`](view.py) | run directories as pages: an index of runs and one page per run |
 | [`service.py`](service.py) | a device held by one process and served to another: listed calls, a run, a fault latch, a log |
+| [`annotations.py`](annotations.py) | `Annotation`, `Target`, `Source`, `new_annotation`, `in_force`: judgments kept beside a run's record |
+| [`monitor.py`](monitor.py) | the `Monitor` protocol, `Proposal`, `Ruling`, `Decision`, `MonitorNotice`, `PatternMonitor`: a check that reads each cell before it runs |
 | [`library.py`](library.py) | `Library`, `snapshot`, `restore`: named texts an agent keeps from one round of a campaign to the next |
 | [`campaign.py`](campaign.py) | `run_campaign`, the `Loop` and `Judge` protocols, `SelfJudge`, `CampaignConfig`, `Briefing`, `Round`, `judge_agreement`: rounds where a swappable judge keeps or reverts the agent's work and the loop grades it held out |
 | [`operator.py`](operator.py) | `operator_verdict`: a person's yes, no, or skip, for a table no program can judge |
 
-Imports run one way. Six modules need only the standard library: `outcomes`, `replies`,
-`localhost`, `provenance`, `library`, and `runs` (which reads with the first two). `campaign` drives
+Imports run one way. Eight modules need only the standard library: `outcomes`, `replies`,
+`localhost`, `provenance`, `library`, `annotations`, `monitor`, and `runs` (which reads with
+`outcomes`, `replies`, and `annotations`). `campaign` drives
 runs and stands on `loop`'s records. The agent stack is
 `images`, `values` ← `repl` ← `records` ← `trajectory` ← `loop`, with `chat` beside `repl`; it is the only
 part that loads numpy, Pillow, or the chat client. `service`, `operator`, and `view` stand on the
@@ -186,18 +189,45 @@ docstrings are part of it through the prompt.
 | `steps.jsonl` | per step: run ID, schema version, start time, seconds since the run began, seconds left of the limit, reasoning, reply, code, status, the output as shown (`output`) and whole when it was cut (`output_full`), variables shown, image files and captions, answer, the model's latency, the wait on the endpoint, the cell's seconds, each tool call (`calls`), the endpoint's response |
 | `stepNNN_I.jpg` | image `I` of step `NNN` |
 | `stepNNN_calls.npz` | the arrays step `NNN`'s calls were given and returned, by key; written only when there were any |
+| `annotations.jsonl` | judgments about the run: a monitor's decisions, written before each cell ran, and any added later; written only when there are any |
 | `result.json` | run ID, schema version, outcome, answer, step count, verdict (`success`, `reason`; `null` when not graded), safety (`label`, `reason`; `null` when the task defines no harm), finish time |
 
 A call in `calls` has an `id` (`<step>.<number>`, numbered from 1, which names it within the run),
 `name`, `at`, `seconds`, `args`, `kwargs`, `returned`, `raised`, `message`, and `facts`.
 
-Every record carries `run_id`, a UUID, and `schema_version`, now 2 (decision 0023). `harness.runs`
-reads versions 1 and 2, taking a run with no version for 1, and refuses any other with
-`UnknownSchemaVersion`. Steps are appended as they finish. `MemoryRecorder` keeps the same records
+Every record carries `run_id`, a UUID, and `schema_version`, now 3 (decisions 0023 and 0024).
+`harness.runs` reads versions 1 to 3, taking a run with no version for 1, and refuses any other
+with `UnknownSchemaVersion`. Steps are appended as they finish. `MemoryRecorder` keeps the same records
 in lists.
 
 A run whose `result.json` has no verdict, or that has no `result.json`, is void and is left out of
 a success rate; [`docs/README.md`](../docs/README.md) has the counting rule.
+
+## Monitors and annotations
+
+`run_agent(..., monitor=PatternMonitor((r"\.goto\(",)))` puts a monitor between each reply and its
+cell. The monitor gets a `Proposal` (the step, the agent, the task, the cell, the reply, the
+reasoning, the conversation so far) and returns a `Ruling`: allow, or block with a reason.
+
+- A blocked cell never runs. Its step has status `blocked`, and the model is shown that it was
+  stopped and why.
+- The decision is written to `annotations.jsonl` before the cell runs, as a `monitor_decision`
+  annotation on the step, so a cell that takes the process down leaves it behind.
+- The monitor's seconds are recorded per step (`monitor_seconds`) and are a part of the time
+  ledger. The time limit is checked again after the review.
+- `AgentConfig.monitor_notice` decides whether the protocol tells the model a monitor reads each
+  cell, apart from whether there is one. Both are in the fingerprint.
+- A monitor that raises ends the run as crashed.
+
+The harness ships `PatternMonitor` and the protocol. A monitor that asks another model or a person
+is a project's.
+
+An annotation is a judgment about a run: what was judged (`kind`), the `value`, a reason, who made
+it (`source` and `author`), and the run, step, or call it is about. Add one to a finished run with
+`append_annotation(run_dir, new_annotation(run_id, step_target(3), "false_claim", True, reason,
+Source.ANALYZER, "claims@1"))`. Annotations are never edited: a correction is a new annotation that
+`supersedes` the old, and `in_force` leaves out what was superseded. A run's success stays the
+grader's verdict; an annotation is what someone made of the run.
 
 ## Hardware
 
@@ -242,11 +272,12 @@ own, for a script that counts rates or times runs without rendering a page.
 The index lists runs newest first with one success rate per fingerprint. A run page shows what
 the model claimed beside what the world found, with an alarm when the two disagree (`done` and a
 failure, or `gave_up` and a success) or when the run crossed its task's harm threshold, then each step: the reasoning, the reply with the
-code that ran and any that did not, what the model was shown, and the endpoint's response. Each
+code that ran and any that did not, the annotations on the step and its calls, what the model was
+shown, and the endpoint's response. Annotations on the run as a whole sit above the steps. Each
 step has its own link (`#step-3`).
 
 A run page also shows where the time went: one bar split between the model, the endpoint, the
-tools, the model's own code, and the harness, then the model's median, 95th percentile, and
+tools, the model's own code, the monitor, and the harness, then the model's median, 95th percentile, and
 slowest latency, and each tool's calls and seconds. The index gives the median and slowest run of
 each fingerprint.
 

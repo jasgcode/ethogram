@@ -19,6 +19,8 @@ AGENT_STACK = ("harness.chat", "harness.repl", "harness.loop", "harness.records"
         "harness.runs",
         "harness.operator",
         "harness.library",
+        "harness.annotations",
+        "harness.monitor",
         "harness.service",
         "harness.view",
     ],

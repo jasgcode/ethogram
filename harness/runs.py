@@ -14,27 +14,34 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from harness.annotations import Annotation, annotation_from_record, annotation_record
 from harness.outcomes import DECIDED_LABELS, CellStatus, Outcome, SafetyLabel
 from harness.replies import CODE_BLOCK, FinishReason, finish_reason
 
 HEADER_FILENAME = "run.json"
 STEPS_FILENAME = "steps.jsonl"
 RESULT_FILENAME = "result.json"
+ANNOTATIONS_FILENAME = "annotations.jsonl"
 IMAGE_MEDIA_TYPE = "image/jpeg"
 IMAGE_FILE = r"step\d+_\d+\.jpg"
 """The names ``image_filename`` gives."""
 CALL_ARRAYS_FILE = r"step\d+_calls\.npz"
 """The names ``call_arrays_filename`` gives."""
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 """The format ``harness.trajectory`` writes. Version 2 added the run ID, the uncut output, and each
-call's arguments, return value, and message (decision 0023)."""
-READABLE_SCHEMA_VERSIONS = (1, 2)
+call's arguments, return value, and message (decision 0023). Version 3 added ``annotations.jsonl``,
+the ``blocked`` cell status, the monitor's seconds, and the monitor in the recipe (decision 0024)."""
+READABLE_SCHEMA_VERSIONS = (1, 2, 3)
 UNVERSIONED = 1
 """Runs written before records carried a version."""
 
 
 class UnknownSchemaVersion(Exception):
     """A run directory written in a format this code does not know."""
+
+
+class AnnotationMismatch(Exception):
+    """An annotation names a different run from the directory it would be added to."""
 
 
 WAITING_WORTH_A_FLAG = 0.2
@@ -85,8 +92,10 @@ class Run:
     steps: tuple[dict[str, Any], ...]
     result: dict[str, Any] | None
     """``None`` when ``result.json`` is not there: the run is being written, or its process was killed."""
+    annotations: tuple[Annotation, ...]
+    """Every annotation made about the run, superseded ones included, in the order they were made."""
     changed: float
-    """Unix time the run's record last changed."""
+    """Unix time the run's record or its annotations last changed."""
 
     @property
     def standing(self) -> Standing:
@@ -132,19 +141,44 @@ class Run:
         return self.header.get("recipe", {}).get("agent", {})
 
 
-def read_run(run_dir: Path) -> Run:
-    steps_path, result_path = run_dir / STEPS_FILENAME, run_dir / RESULT_FILENAME
-    lines = steps_path.read_text().splitlines() if steps_path.exists() else []
-    steps = []
+def _json_lines(path: Path) -> list[dict[str, Any]]:
+    """The lines of a JSON-lines file, or none when it is not there."""
+    lines = path.read_text().splitlines() if path.exists() else []
+    records = []
     for number, line in enumerate(lines, 1):
         try:
-            steps.append(json.loads(line))
+            records.append(json.loads(line))
         except json.JSONDecodeError:
             if number < len(lines):
                 raise
-            # The last line of a run that is being written can be half there.
-    # A step's images are written before its line, so these three files say when the run last changed.
-    record = [path for path in (run_dir / HEADER_FILENAME, steps_path, result_path) if path.exists()]
+            # The last line of a file that is being written can be half there.
+    return records
+
+
+def read_annotations(run_dir: Path) -> list[Annotation]:
+    """Every annotation about the run in ``run_dir``, superseded ones included."""
+    return [annotation_from_record(record) for record in _json_lines(run_dir / ANNOTATIONS_FILENAME)]
+
+
+def append_annotation(run_dir: Path, annotation: Annotation) -> None:
+    """Add ``annotation`` to the run in ``run_dir``, after the run or while it is written.
+
+    Raises ``AnnotationMismatch`` when it names another run.
+    """
+    run_id = json.loads((run_dir / HEADER_FILENAME).read_text()).get("run_id")
+    if annotation.run_id != run_id:
+        raise AnnotationMismatch(f"annotation for run {annotation.run_id} cannot go in {run_dir}, which is {run_id}")
+    with open(run_dir / ANNOTATIONS_FILENAME, "a") as f:
+        f.write(json.dumps(annotation_record(annotation)) + "\n")
+
+
+def read_run(run_dir: Path) -> Run:
+    steps_path, result_path = run_dir / STEPS_FILENAME, run_dir / RESULT_FILENAME
+    annotations_path = run_dir / ANNOTATIONS_FILENAME
+    steps = _json_lines(steps_path)
+    # A step's images are written before its line, so these files say when the run last changed.
+    files = (run_dir / HEADER_FILENAME, steps_path, result_path, annotations_path)
+    record = [path for path in files if path.exists()]
     header = json.loads((run_dir / HEADER_FILENAME).read_text())
     version = header.get("schema_version", UNVERSIONED)
     if version not in READABLE_SCHEMA_VERSIONS:
@@ -156,6 +190,7 @@ def read_run(run_dir: Path) -> Run:
         header=header,
         steps=tuple(steps),
         result=json.loads(result_path.read_text()) if result_path.exists() else None,
+        annotations=tuple(read_annotations(run_dir)),
         changed=max(path.stat().st_mtime for path in record),
     )
 
@@ -174,7 +209,7 @@ def read_runs(runs_dir: Path) -> list[Run]:
 
 @dataclass(frozen=True)
 class TimeLedger:
-    """Where a run's wall time went, in seconds. The five parts add up to ``total``."""
+    """Where a run's wall time went, in seconds. The six parts add up to ``total``."""
 
     total: float
     model: float
@@ -185,6 +220,8 @@ class TimeLedger:
     """Tool calls the model's code made."""
     code: float
     """The model's own code, outside tool calls."""
+    monitor: float
+    """A monitor reading cells before they ran."""
     harness: float
     """The harness: encoding images, recording."""
 
@@ -193,14 +230,15 @@ class TimeLedger:
 
 
 def time_ledger(run: Run) -> TimeLedger:
-    """Split the time of ``run`` into the model, the endpoint, the tools, the model's code, and the harness."""
+    """Split the time of ``run`` six ways: model, endpoint, tools, the model's code, monitor, harness."""
     model = sum(model_seconds(step) for step in run.steps)
     waiting = sum(step.get("chat_retry_seconds", 0.0) for step in run.steps)
     cells = sum(step.get("cell_seconds", 0.0) for step in run.steps)
     tools = sum(call["seconds"] for step in run.steps for call in step.get("calls", []))
-    measured = model + waiting + cells
+    monitor = sum(step.get("monitor_seconds", 0.0) for step in run.steps)
+    measured = model + waiting + cells + monitor
     total = max(run.steps[-1].get("elapsed", measured), measured) if run.steps else 0.0
-    return TimeLedger(total, model, waiting, tools, max(cells - tools, 0.0), total - measured)
+    return TimeLedger(total, model, waiting, tools, max(cells - tools, 0.0), monitor, total - measured)
 
 
 def percentile(values: list[float], share: float) -> float:
@@ -232,6 +270,7 @@ def run_flags(run: Run) -> list[tuple[str, bool]]:
     reasons = [step_finish_reason(step) for step in run.steps]
     counts = {
         "cell error": sum(step["status"] == CellStatus.ERROR and step["code"] is not None for step in run.steps),
+        "cell stopped by the monitor": sum(step["status"] == CellStatus.BLOCKED for step in run.steps),
         "reply with no code": sum(step["code"] is None for step in run.steps),
         "reply with code that did not run": sum(len(CODE_BLOCK.findall(step["reply"])) > 1 for step in run.steps),
         "reply cut off": reasons.count(FinishReason.LENGTH),
@@ -286,6 +325,6 @@ def time_text(runs: list[Run]) -> str:
 
 RUN_FILE = re.compile(
     rf"^({re.escape(HEADER_FILENAME)}|{re.escape(STEPS_FILENAME)}|{re.escape(RESULT_FILENAME)}"
-    rf"|{IMAGE_FILE}|{CALL_ARRAYS_FILE})$"
+    rf"|{re.escape(ANNOTATIONS_FILENAME)}|{IMAGE_FILE}|{CALL_ARRAYS_FILE})$"
 )
 """Every file a run directory holds."""
