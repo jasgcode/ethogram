@@ -38,7 +38,7 @@ from harness import localhost
 from harness.localhost import ANY_FREE_PORT, QuietHandler
 from harness.outcomes import Verdict
 from project.shelf_client import PHOTO_PATH, PICK_PATH, REFUSED_KEY, REFUSED_STATUS
-from project.toy import COLORS, PickRefused, Shelf, pick_verdict, shuffled_shelf
+from project.toy import BGR_COLORS, PickRefused, Shelf, pick_verdict, shuffled_shelf
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,6 @@ def _handler(episode: Episode) -> type[BaseHTTPRequestHandler]:
 
 
 def _slot(body: Any) -> int:
-    """The slot a pick request names. The wire can carry anything, so this is where it is checked."""
     slot = body.get("slot") if isinstance(body, dict) else None
     if not isinstance(slot, int) or isinstance(slot, bool):
         raise PickRefused(f'a pick names one slot as {{"slot": <integer>}}, got {body!r}')
@@ -155,7 +154,7 @@ def running_shelf_service(seed: int, wanted: str) -> Iterator[ShelfService]:
 
 @click.command()
 @click.option("--seed", type=int, required=True, help="Orders the boxes on the shelf.")
-@click.option("--wanted", type=click.Choice(sorted(COLORS)), required=True, help="The color the task asks for.")
+@click.option("--wanted", type=click.Choice(sorted(BGR_COLORS)), required=True, help="The color the task asks for.")
 @click.option("--port", type=int, default=ANY_FREE_PORT, show_default=True, help="0 takes any free port.")
 def main(seed: int, wanted: str, port: int) -> None:
     """Serve one shelf. Prints the URL, waits for stdin to close, then prints the verdict."""

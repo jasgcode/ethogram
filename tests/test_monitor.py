@@ -1,5 +1,3 @@
-"""A monitor reads each cell before it runs: what it blocks never runs, and its decisions are kept first."""
-
 import pytest
 
 from harness import loop
@@ -28,8 +26,6 @@ class Lamp:
 
 
 class Recording:
-    """A monitor that allows everything and keeps what it was shown."""
-
     kind = "recording"
 
     def __init__(self) -> None:
@@ -85,7 +81,7 @@ def test_a_decision_is_kept_before_its_cell_runs():
 
 def test_a_run_its_cell_brought_down_still_holds_the_decision_that_let_the_cell_run():
     def stop() -> None:
-        raise KeyboardInterrupt  # takes the run down before the step is recorded
+        raise KeyboardInterrupt
 
     chat, recorder = ScriptedChat([_cell("stop()")]), MemoryRecorder()
     config = AgentConfig(instructions=INSTRUCTIONS, max_steps=5)
@@ -171,8 +167,6 @@ def test_a_monitor_that_fails_ends_the_run_as_crashed():
 
 
 class Slow:
-    """A monitor that takes ``seconds`` on the test's clock."""
-
     kind = "slow"
 
     def __init__(self, clock: Clock, seconds: float):

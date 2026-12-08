@@ -1,5 +1,3 @@
-"""The toy shelf task from prompt to run directory, with a scripted model standing in for the endpoint."""
-
 import json
 import subprocess
 from functools import partial
@@ -66,16 +64,16 @@ def test_a_scripted_model_picks_the_red_box_and_the_run_is_on_disk(tmp_path, see
     assert header["system_prompt"] == f"{header['world_document']}\n\n{header['protocol']}"
     assert "shelf.pick(slot: int)" in header["world_document"] and "REPL" not in header["world_document"]
     assert header["recipe"]["agent"]["max_steps"] == 5 and header["recipe"]["repl"]["max_output_chars"] == 4000
-    assert header["provenance"]["commit"] is None  # tmp_path is not a repository
+    assert header["provenance"]["commit"] is None
     assert "Python 3." in header["provenance"]["machine"]
 
     steps = [json.loads(line) for line in (run_dir / "steps.jsonl").read_text().splitlines()]
     assert [step["status"] for step in steps] == ["ok", "ok", "ok"]
     assert steps[0]["images"] == [{"file": "step001_0.jpg", "caption": "shelf", "width": 200, "height": 40}]
-    assert (run_dir / "step001_0.jpg").read_bytes().startswith(b"\xff\xd8")  # a JPEG
+    assert (run_dir / "step001_0.jpg").read_bytes().startswith(b"\xff\xd8")
     assert steps[2]["answer"] == f"picked slot {shelf.colors.index('red')}"
     recorded = json.loads((run_dir / "result.json").read_text())
-    assert header["started"] <= steps[0]["started"] <= recorded.pop("finished")  # ISO UTC times sort as text
+    assert header["started"] <= steps[0]["started"] <= recorded.pop("finished")
     run_ids = {header["run_id"], recorded.pop("run_id"), *(step["run_id"] for step in steps)}
     versions = {header["schema_version"], recorded.pop("schema_version"), *(step["schema_version"] for step in steps)}
     assert len(run_ids) == 1 and versions == {SCHEMA_VERSION}

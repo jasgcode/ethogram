@@ -1,5 +1,3 @@
-"""The OpenAI-compatible client against a fake endpoint, and the llm_query tool."""
-
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,8 +22,6 @@ class FakeResponse:
 
 @dataclass
 class FakeEndpoint:
-    """Stands in for ``requests.Session``: answers each POST with the next response."""
-
     responses: list[FakeResponse]
     requests: list[dict[str, Any]] = field(default_factory=list)
 
@@ -86,7 +82,7 @@ def test_a_models_latency_is_kept_apart_from_the_waits_on_a_rate_limited_endpoin
 
     class TwoSecondEndpoint(FakeEndpoint):
         def post(self, url: str, **kwargs: Any) -> FakeResponse:
-            clock.now += 2  # each request takes two seconds to answer
+            clock.now += 2
             return super().post(url, **kwargs)
 
     limited = FakeResponse(429, headers={"Retry-After": "5"})

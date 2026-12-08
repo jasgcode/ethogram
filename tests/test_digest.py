@@ -1,5 +1,3 @@
-"""The digest of the harness's own files (harness.digest)."""
-
 from pathlib import Path
 
 import pytest
@@ -10,7 +8,6 @@ from harness.digest import DIGEST_FILENAME, directory_digest, main
 
 @pytest.fixture
 def copy(tmp_path) -> Path:
-    """A small stand-in for a project's copy of the harness."""
     path = tmp_path / "harness"
     path.mkdir()
     (path / "loop.py").write_text("x = 1\n")
@@ -23,7 +20,7 @@ def _check(copy: Path):
 
 
 def test_check_passes_on_a_recorded_copy():
-    assert CliRunner().invoke(main, ["--check"]).exit_code == 0  # the repository's own harness
+    assert CliRunner().invoke(main, ["--check"]).exit_code == 0
 
 
 def test_an_edited_copy_fails_the_check_until_its_digest_is_rewritten(copy):
@@ -34,7 +31,7 @@ def test_an_edited_copy_fails_the_check_until_its_digest_is_rewritten(copy):
     (copy / "loop.py").write_text("x = 2\n")
     failed = _check(copy)
     assert failed.exit_code != 0 and "python -m harness.digest" in failed.output
-    assert (copy / DIGEST_FILENAME).read_text() == recorded  # --check writes nothing
+    assert (copy / DIGEST_FILENAME).read_text() == recorded
 
     assert CliRunner().invoke(main, ["--harness", str(copy)]).exit_code == 0
     assert _check(copy).exit_code == 0 and (copy / DIGEST_FILENAME).read_text() != recorded

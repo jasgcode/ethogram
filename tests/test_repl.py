@@ -1,5 +1,3 @@
-"""The REPL: what a cell's observation holds, and what survives between cells."""
-
 import gc
 import io
 import signal
@@ -33,7 +31,7 @@ def test_an_error_shows_the_failing_line_and_the_session_survives():
     observation = repl.run("y = 2\nz = x / 0")
     assert observation.status is CellStatus.ERROR
     assert "z = x / 0" in observation.text and "ZeroDivisionError" in observation.text
-    assert repl.run("x + y").text.strip() == "3"  # y was assigned before the error
+    assert repl.run("x + y").text.strip() == "3"
 
 
 def test_a_tools_error_reaches_the_model_with_its_message():
@@ -113,8 +111,8 @@ def test_arrays_are_recorded_as_they_were_when_the_call_was_made():
     cell = "goal = np.ones(3)\nwhere = arm.move(goal)\ngoal[:] = 7\narm.move(goal)"
     observation = _repl({"arm": arm, "np": np}).run(cell)
     first_goal, first_return = observation.arrays["0"], observation.arrays["1"]
-    np.testing.assert_array_equal(first_goal, np.ones(3))  # the model changed goal afterwards
-    np.testing.assert_array_equal(first_return, np.ones(3))  # the tool reused its buffer afterwards
+    np.testing.assert_array_equal(first_goal, np.ones(3))
+    np.testing.assert_array_equal(first_return, np.ones(3))
     np.testing.assert_array_equal(observation.arrays["3"], np.full(3, 7.0))
 
 
@@ -166,7 +164,7 @@ def test_each_tool_call_a_cell_makes_is_timed_once_under_the_name_the_model_used
     cell = "arm.grasp(1.0)\nweigh('a')\ntry:\n    arm.jam()\nexcept RuntimeError:\n    pass\nnp.zeros(2)"
     calls = repl.run(cell).calls
     assert [(call.name, call.raised) for call in calls] == [
-        ("arm.grasp", None),  # its two calls to goto are part of it
+        ("arm.grasp", None),
         ("weigh", None),
         ("arm.jam", "RuntimeError"),
     ]
@@ -253,7 +251,7 @@ def test_a_shown_image_is_shrunk_and_keeps_its_colors():
     decoded = Image.open(io.BytesIO(image.jpeg)).convert("RGB")
     assert decoded.size == (64, 32) == (image.width, image.height)
     r, g, b = decoded.getpixel((32, 16))
-    assert r > 240 and g < 15 and b < 15  # BGR red arrives as red
+    assert r > 240 and g < 15 and b < 15
 
 
 def test_a_tool_may_not_take_a_builtins_name():
@@ -296,7 +294,7 @@ def test_a_tool_held_by_several_repls_is_wrapped_once_and_keeps_none_of_them_ali
     lamp = Lamp()
     first = _repl({"lamp": lamp})
     second = _repl({"light": lamp})
-    assert lamp.switch.__wrapped__.__func__ is Lamp.switch  # not a wrapper around the first REPL's wrapper
+    assert lamp.switch.__wrapped__.__func__ is Lamp.switch
     gone = weakref.ref(first)
     del first
     gc.collect()

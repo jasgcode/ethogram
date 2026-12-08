@@ -54,8 +54,7 @@ RULES = {
     Kind.EXPERIMENT: KindRules("experiments", re.compile(rf"^({_SLUG})\.md$"), (OPEN, CLOSED)),
     Kind.DESIGN: KindRules("designs", re.compile(rf"^\d{{4}}-\d{{2}}-\d{{2}}-({_SLUG})\.md$"), ()),
 }
-# The order of kinds on one date in the timeline.
-KIND_ORDER = tuple(Kind)
+KIND_ORDER = (Kind.DECISION, Kind.EXPERIMENT, Kind.DESIGN)
 
 
 class DocError(ValueError):

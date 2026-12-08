@@ -1,7 +1,4 @@
-"""A server on localhost, run from a background thread: what the viewer and every service share.
-
-The standard library only.
-"""
+"""A server on localhost, run from a background thread: what the viewer and every service share."""
 
 import contextlib
 import logging

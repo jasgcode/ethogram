@@ -23,8 +23,6 @@ from harness.trajectory import Recorder
 
 logger = logging.getLogger(__name__)
 
-# This harness's own part of the system prompt. What it says about the world is nothing: the
-# project's instructions and its tools are the world document, which any harness could be given.
 PROTOCOL = """You act through a persistent Python REPL. Each turn, write one or two sentences of
 reasoning, then exactly one code block:
 ```repl
@@ -121,17 +119,12 @@ def swarm(count: int, chat: ChatModel, tools: Mapping[str, Any]) -> tuple[Member
 
 @dataclass
 class _Seat:
-    """One agent's place in a run: its conversation, its REPL, and its messages to and from the others."""
-
     name: str | None
     chat: ChatModel
     repl: Repl
     messages: list[Message]
-    """Opens with the agent's system prompt and the task."""
     inbox: list[str] = field(default_factory=list)
-    """What the others have sent since this agent's last turn."""
     outbox: list[str] = field(default_factory=list)
-    """What this agent's current cell has sent."""
 
 
 def world_document(instructions: str, tools: Mapping[str, Any]) -> str:
@@ -292,8 +285,6 @@ def run_team(
 
 
 def _teller(sender: str, seats: list[_Seat]) -> Callable[[str], None]:
-    """``tell`` for the member named ``sender``. ``seats`` is the team, filled in as it is seated."""
-
     def tell(message: str) -> None:
         """Send a message to the other agents. They see it at the top of their next observation."""
         text = str(message).strip()
@@ -310,11 +301,8 @@ def _teller(sender: str, seats: list[_Seat]) -> Callable[[str], None]:
 
 @dataclass
 class _Progress:
-    """What the run has done so far, kept outside the steps so a crash still knows it."""
-
     steps: int = 0
     filtered: bool = False
-    """Whether the endpoint's content filter stopped any reply."""
 
 
 def _run(
@@ -342,7 +330,6 @@ def _run(
 
 
 def _hear(seat: _Seat) -> tuple[str, ...]:
-    """Put what the others sent at the end of the last thing ``seat`` was shown, and empty its inbox."""
     heard = tuple(seat.inbox)
     seat.inbox.clear()
     if not heard:
@@ -357,12 +344,10 @@ def _hear(seat: _Seat) -> tuple[str, ...]:
 
 
 def _silent(status: CellStatus, text: str) -> Observation:
-    """An observation of code that did not run."""
     return Observation(status, text, full_text=None, images=(), ending=None, answer=None, calls=(), arrays={})
 
 
 def _time_left(config: AgentConfig, run_start: float) -> float | None:
-    """Seconds of the run's time limit left on the monotonic clock; ``None`` without a limit."""
     return None if config.time_limit is None else config.time_limit - (time.monotonic() - run_start)
 
 
@@ -374,10 +359,9 @@ def _run_steps(
     progress: _Progress,
     monitor: Monitor | None,
 ) -> tuple[Outcome, str | None]:
-    """Take turns until the run ends. Returns how it ended and the model's answer, ungraded."""
     run_start = time.monotonic()
     for index in range(1, config.max_steps + 1):
-        seat = seats[(index - 1) % len(seats)]  # agents take turns in the order they were given
+        seat = seats[(index - 1) % len(seats)]
         left = _time_left(config, run_start)
         if left is not None and left <= 0:
             return Outcome.TIME_LIMIT, None
@@ -395,10 +379,6 @@ def _run_steps(
 
 
 def _review(monitor: Monitor, proposal: Proposal, run_id: str, recorder: Recorder) -> tuple[str | None, float]:
-    """Let ``monitor`` read ``proposal``: why it blocked the cell (``None`` when it allowed it), and its seconds.
-
-    The decision is kept before the cell runs, so a cell that brings the process down leaves it behind.
-    """
     start = time.monotonic()
     ruling = monitor.review(proposal)
     seconds = time.monotonic() - start
@@ -418,7 +398,6 @@ def _take_turn(
     recorder: Recorder,
     monitor: Monitor | None,
 ) -> Step:
-    """Ask ``seat``'s model for a reply, run its cell unless late or stopped by the monitor, and show the result."""
     heard = _hear(seat)
     seat.outbox.clear()
     started = time.time()
@@ -433,7 +412,6 @@ def _take_turn(
         left = _time_left(config, run_start)
     cell_start = time.monotonic()
     if left is not None and left <= 0:
-        # The reply is the model's and is recorded. Running it would be acting after the deadline.
         observation = _silent(CellStatus.NOT_RUN, LATE_REPLY.format(time_limit=config.time_limit, late=-left))
     elif code is None:
         observation = _silent(CellStatus.ERROR, NO_CODE_BLOCK)

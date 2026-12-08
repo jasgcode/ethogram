@@ -1,12 +1,9 @@
-"""Which parts of the harness can be used without the rest: the import graph, checked in a fresh interpreter."""
-
 import subprocess
 import sys
 
 import pytest
 
 AGENT_STACK = ("harness.chat", "harness.repl", "harness.loop", "harness.records", "numpy", "PIL")
-"""What a grader, a hardware service, or a reader of runs should not have to load."""
 
 
 @pytest.mark.parametrize(

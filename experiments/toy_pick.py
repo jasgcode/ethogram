@@ -29,20 +29,18 @@ from harness.repl import Repl, ReplConfig
 from harness.trajectory import DirectoryRecorder
 from project.shelf_client import ShelfClient
 from project.shelf_service import running_shelf_service
-from project.toy import COLORS, INSTRUCTIONS, pick_verdict, shuffled_shelf
+from project.toy import BGR_COLORS, INSTRUCTIONS, pick_verdict, shuffled_shelf
 
 REPO = Path(__file__).resolve().parents[1]
 
 
 class World(StrEnum):
     IN_PROCESS = "in-process"
-    """The shelf is an object in the harness's process."""
     SERVICE = "service"
-    """The shelf is a process of its own, and the model holds a client of it."""
 
 
 @click.command()
-@click.argument("color", type=click.Choice(sorted(COLORS)))
+@click.argument("color", type=click.Choice(sorted(BGR_COLORS)))
 @click.option("--model", required=True, help="Model ID at the endpoint, e.g. google/gemma-4-31b-it.")
 @click.option("--base-url", default=NIM_BASE_URL, show_default=True, help="An OpenAI-compatible endpoint.")
 @click.option("--api-key", envvar="NVIDIA_API_KEY", required=True, help="Defaults to $NVIDIA_API_KEY.")
@@ -96,10 +94,10 @@ def main(
         if agents == 1:
             result = run_agent(task, Repl(tools, ReplConfig()), chat, config, recorder, grade, state, None, experiment)
         else:
-            team = swarm(agents, chat, tools)  # equal agents on one model, sharing the one shelf
+            team = swarm(agents, chat, tools)
             result = run_team(task, team, ReplConfig(), config, recorder, grade, state, None, experiment)
     verdict = result.verdict
-    assert verdict is not None  # both shelf graders always judge
+    assert verdict is not None
     click.echo(f"{result.outcome}: {result.answer!r}; {verdict.reason}; {recorder.run_dir}")
     sys.exit(0 if verdict.success else 1)
 

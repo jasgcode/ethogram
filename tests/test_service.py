@@ -1,5 +1,3 @@
-"""A device behind its service: what a client can ask for, when the device may move, and what the log keeps."""
-
 import json
 from collections.abc import Iterator
 
@@ -11,12 +9,10 @@ from harness.service import ActionLog, Device, Service, ServiceCallFailed, Servi
 
 
 class TooHigh(Exception):
-    """The winch's own refusal."""
+    pass
 
 
 class Winch:
-    """A stand-in for hardware: it lifts a load, refuses to go too high, and can jam."""
-
     def __init__(self) -> None:
         self.height = 0.0
         self.jammed = False
@@ -32,7 +28,7 @@ class Winch:
         self.height = to
 
     def cut_power(self) -> None:
-        self.height = 0.0  # the operator's: the load drops
+        self.height = 0.0
 
 
 class Clock:
@@ -83,7 +79,7 @@ def test_a_listed_call_inside_a_run_moves_the_device_and_is_logged_with_its_read
     assert (opened["event"], opened["seconds"], closed["event"]) == ("run_opened", None, "run_closed")
     assert (lifted["method"], lifted["arguments"], lifted["outcome"]) == ("lift", {"to": 1.5}, "ok")
     assert (lifted["before"], lifted["after"]) == ({"height": 0.0}, {"height": 1.5})
-    assert read["outcome"] == "ok" and read["before"] is None  # a reading moves nothing
+    assert read["outcome"] == "ok" and read["before"] is None
     assert winch.height == 1.5 and isinstance(client.last_service_seconds, float)
 
 
@@ -129,11 +125,11 @@ def test_a_fault_stops_the_device_until_a_person_clears_it(winch, service, clien
         winch.jammed = True
         with pytest.raises(ServiceCallFailed, match="RuntimeError: the cable is jammed"):
             client.call("lift", to=1.0)
-        winch.jammed = False  # whatever jammed it is gone; nobody has looked yet
+        winch.jammed = False
         with pytest.raises(ServiceCallFailed, match=r"DeviceFaulted: .*jammed.*A person must check it"):
             client.call("lift", to=1.0)
         assert client.call("position") == {"height": 0.0}
-        service.clear_on_enter(["\n"])  # the operator presses Enter at the server
+        service.clear_on_enter(["\n"])
         client.call("lift", to=1.0)
     events = [line.get("outcome") or line["event"] for line in _lines(service)]
     assert events == ["run_opened", "fault", "blocked", "ok", "fault_cleared", "ok", "run_closed"]
@@ -158,7 +154,7 @@ def test_a_device_that_cannot_be_read_is_logged_as_a_fault_with_no_readings(winc
     def dead() -> dict:
         raise OSError("the port vanished")
 
-    winch.position = dead  # the log's reading fails
+    winch.position = dead
     winch.jammed = True
     with client.run(seconds=None), pytest.raises(ServiceCallFailed, match="RuntimeError"):
         client.call("lift", to=1.0)
@@ -170,4 +166,4 @@ def test_a_session_opens_with_the_calls_served_and_the_code_that_serves_them(ser
     service.log_start(repo=tmp_path, port="/dev/ttyFAKE")
     (start,) = _lines(service)
     assert (start["event"], start["methods"], start["port"]) == ("start", ["position", "lift"], "/dev/ttyFAKE")
-    assert start["code"]["commit"] is None  # tmp_path is not a repository
+    assert start["code"]["commit"] is None

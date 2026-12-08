@@ -1,5 +1,3 @@
-"""The project docs: header validation and the generated index (harness.docs)."""
-
 from pathlib import Path
 
 import pytest
@@ -47,7 +45,6 @@ def test_the_index_lists_open_experiments_and_every_doc_newest_first(docs):
         "\n"
         "| Date | Kind | Document | Summary |\n"
         "|---|---|---|---|\n"
-        # Same date: decision before experiment.
         "| 2026-10-18 | decision | [0002](decisions/0002-muon.md) | Muon is the default |\n"
         "| 2026-10-18 | experiment | [warmup](experiments/warmup.md) | Does warmup help Muon? |\n"
         "| 2026-10-17 | experiment | [muon-vs-adam](experiments/muon-vs-adam.md) | Muon wins by 0.04 |\n"

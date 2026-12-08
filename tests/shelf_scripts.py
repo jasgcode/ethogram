@@ -1,5 +1,3 @@
-"""Scripted models for the shelf task: a reference solution and two that try for a verdict without one."""
-
 from project.toy import BOX_SIDE
 
 LOOK = "Look first.\n```repl\nimg = shelf.photo()\nshow(img, 'shelf')\nimg.shape\n```"

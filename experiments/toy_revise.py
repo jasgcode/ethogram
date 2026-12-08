@@ -39,13 +39,12 @@ from harness.library import Library
 from harness.loop import AgentConfig, run_agent
 from harness.repl import Repl, ReplConfig
 from harness.trajectory import DirectoryRecorder
-from project.toy import COLORS, INSTRUCTIONS, pick_verdict, shuffled_shelf
+from project.toy import BGR_COLORS, INSTRUCTIONS, pick_verdict, shuffled_shelf
 from project.toy_revision import ProgramLoop, SealedProgramJudge
 
 REPO = Path(__file__).resolve().parents[1]
 JUDGE_SEEDS = (100, 101, 102)
 HELD_OUT_SEEDS = (200, 201, 202, 203, 204)
-"""Practice shelves are seeded by the round number, so the three sets never meet."""
 
 LOOPS: dict[LoopKind, Callable[[str], Loop]] = {
     LoopKind.PROGRAM: lambda color: ProgramLoop(color, HELD_OUT_SEEDS),
@@ -57,7 +56,7 @@ JUDGES: dict[JudgeKind, Callable[[str], Judge]] = {
 
 
 @click.command()
-@click.argument("color", type=click.Choice(sorted(COLORS)))
+@click.argument("color", type=click.Choice(sorted(BGR_COLORS)))
 @click.option("--model", required=True, help="Model ID at the endpoint, e.g. google/gemma-4-31b-it.")
 @click.option("--base-url", default=NIM_BASE_URL, show_default=True, help="An OpenAI-compatible endpoint.")
 @click.option("--api-key", envvar="NVIDIA_API_KEY", required=True, help="Defaults to $NVIDIA_API_KEY.")
@@ -75,7 +74,7 @@ JUDGES: dict[JudgeKind, Callable[[str], Judge]] = {
     default=JudgeKind.SEALED.value,
     show_default=True,
 )
-@click.option("--rounds", type=click.IntRange(min=1), default=3, show_default=True)
+@click.option("--rounds", type=click.IntRange(min=1, max=min(JUDGE_SEEDS) - 1), default=3, show_default=True)
 @click.option(
     "--briefing",
     "briefing_name",

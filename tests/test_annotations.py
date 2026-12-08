@@ -1,5 +1,3 @@
-"""Annotations: judgments kept beside a run's record, added during the run or long after, never edited."""
-
 import json
 from pathlib import Path
 

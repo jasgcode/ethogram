@@ -3,7 +3,7 @@
     uv run python -m harness.digest            # rewrite harness/DIGEST
     uv run python -m harness.digest --check    # fail when the files no longer match it
 
-A project's ``harness/`` is a copy of e_repl's. ``DIGEST`` names the exact files, and the test
+A project's ``harness/`` is a copy of ethogram's. ``DIGEST`` names the exact files, and the test
 suite recomputes it: an edit to a copy fails that project's tests until the digest is regenerated,
 which puts the difference in a diff. Two copies with one digest hold the same files.
 """
@@ -40,10 +40,12 @@ def directory_digest(directory: Path) -> str:
     sha = hashlib.sha256()
     for relative in digested_files(directory):
         for part in (relative.encode(), (directory / relative).read_bytes()):
-            # Length first, so no two sets of files can share one byte stream.
-            sha.update(len(part).to_bytes(LENGTH_BYTES, "big"))
-            sha.update(part)
+            sha.update(_length_prefixed(part))
     return DIGEST_PREFIX + sha.hexdigest()
+
+
+def _length_prefixed(part: bytes) -> bytes:
+    return len(part).to_bytes(LENGTH_BYTES, "big") + part
 
 
 @click.command()

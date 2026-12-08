@@ -4,8 +4,6 @@ A run's own files say what happened. An annotation says what someone made of it,
 monitor before a cell ran, an analyzer that read the steps afterwards, a model judge, a person.
 Annotations are appended to the run's ``annotations.jsonl`` and never edited; a correction is a new
 annotation that ``supersedes`` the old one. The record itself is never changed to carry a label.
-
-The standard library only, so a script that labels runs needs neither the agent stack nor numpy.
 """
 
 import time

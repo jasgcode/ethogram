@@ -4,7 +4,7 @@ The agent holds a ``Library`` as a tool and writes programs, skills, or notes in
 round's writing is kept is the campaign's decision, so ``snapshot`` and ``restore`` are functions
 outside the tool: every public method of a tool is a call the model may make.
 
-The standard library only. The REPL is not a sandbox: a cell can reach ``_texts``, and a campaign
+The REPL is not a sandbox: a cell can reach ``_texts``, and a campaign
 restores the library after a rejected round whatever the cell did to it.
 """
 

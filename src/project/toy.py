@@ -18,8 +18,7 @@ from harness.outcomes import Verdict
 BOX_SIDE = 40
 """Pixels per box in ``Shelf.photo``."""
 
-# BGR, the order the harness expects from ``show()``.
-COLORS = {
+BGR_COLORS = {
     "red": (0, 0, 255),
     "green": (0, 200, 0),
     "blue": (255, 0, 0),
@@ -27,7 +26,6 @@ COLORS = {
     "white": (255, 255, 255),
 }
 
-# The world only: nothing here names the harness, so any harness can be given this text.
 INSTRUCTIONS = f"""You operate a picking arm in front of a shelf. The shelf holds a row of colored
 boxes in numbered slots, 0 at the left. You may pick exactly one box, and a pick cannot be undone,
 so find the right slot before you pick. In shelf.photo() each box is a {BOX_SIDE}x{BOX_SIDE} pixel
@@ -62,7 +60,7 @@ class Shelf:
         """A BGR uint8 image of the shelf: one flat-colored square per slot, left to right."""
         image = np.zeros((BOX_SIDE, BOX_SIDE * len(self.colors), 3), np.uint8)
         for slot, color in enumerate(self.colors):
-            image[:, slot * BOX_SIDE : (slot + 1) * BOX_SIDE] = COLORS[color]
+            image[:, slot * BOX_SIDE : (slot + 1) * BOX_SIDE] = BGR_COLORS[color]
         return image
 
     def pick(self, slot: int) -> None:
@@ -77,8 +75,7 @@ class Shelf:
 def pick_verdict(shelf: Shelf, wanted: str) -> Verdict:
     """Whether the box taken from ``shelf`` is the ``wanted`` color.
 
-    The experiment's grader. It is a function here and not a method of ``Shelf``, because the
-    model is shown every public method of a tool and could call it.
+    The experiment's grader.
     """
     if shelf.picked is None:
         return Verdict(False, f"no box was picked; the {wanted} box was wanted")
@@ -89,6 +86,6 @@ def pick_verdict(shelf: Shelf, wanted: str) -> Verdict:
 
 def shuffled_shelf(seed: int) -> Shelf:
     """A shelf with one box of each color, in an order drawn from ``seed``."""
-    colors = list(COLORS)
+    colors = list(BGR_COLORS)
     random.Random(seed).shuffle(colors)
     return Shelf(tuple(colors))

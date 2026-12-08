@@ -164,10 +164,7 @@ def _first_line(obj: Any) -> str:
 
 @contextlib.contextmanager
 def _time_limit(seconds: float | None, exceeded: str) -> Iterator[None]:
-    """Interrupt a runaway cell with SIGALRM, then hand any outer alarm its remaining time.
-
-    SIGALRM only reaches the main thread; elsewhere cells run without a limit.
-    """
+    """SIGALRM only reaches the main thread; elsewhere cells run without a limit."""
     if seconds is None or threading.current_thread() is not threading.main_thread():
         yield
         return
@@ -189,13 +186,11 @@ def _time_limit(seconds: float | None, exceeded: str) -> Iterator[None]:
 
 
 def _timed_method(owner: Any, attr: str, call: Callable[..., Any]) -> Callable[..., Any]:
-    """``owner.attr`` timed for whichever REPL is running a cell. It holds no REPL, so it keeps none alive."""
-
     @functools.wraps(call)
     def timed(*args: Any, **kwargs: Any) -> Any:
         repl = Repl.active
         name = None if repl is None else repl.tool_names.get(id(owner))
-        if repl is None or name is None:  # a call from outside any cell, or from a REPL that does not hold it
+        if repl is None or name is None:
             return call(*args, **kwargs)
         return repl.timed_call(f"{name}.{attr}", owner, call, args, kwargs)
 
@@ -224,7 +219,7 @@ class Repl:
         }
         self.tool_names: dict[int, str] = {}
         """The name each tool object goes by in this namespace, by ``id``: how a timed call is labelled."""
-        self._depth = 0
+        self._tool_call_depth = 0
         self._born = time.monotonic()
         self.namespace.update({name: self._instrumented(name, tool) for name, tool in self.tools.items()})
         self._hidden = set(self.namespace)
@@ -232,14 +227,12 @@ class Repl:
         self._new_cell()
 
     def _new_cell(self) -> None:
-        """Forget what the last cell showed, called, and asked for."""
         self._images: list[ObservedImage] = []
         self._calls: list[ToolCall] = []
         self._arrays: Arrays = {}
         self._ending: tuple[Ending, str] | None = None
 
     def _instrumented(self, name: str, tool: Any) -> Any:
-        """``tool`` with its calls timed. An object stays the same object, so the model sees no wrapper."""
         if inspect.ismodule(tool):
             return tool
         if inspect.isroutine(tool):
@@ -247,10 +240,10 @@ class Repl:
         self.tool_names[id(tool)] = name
         for attr, _ in public_methods(tool):
             if getattr(inspect.getattr_static(tool, attr), TIMED, False):
-                continue  # another REPL holds this object too; a call is timed for the REPL whose cell made it
+                continue
             try:
                 setattr(tool, attr, _timed_method(tool, attr, getattr(tool, attr)))
-            except AttributeError as e:  # slots, or a frozen dataclass
+            except AttributeError as e:
                 raise TypeError(f"tool {name!r} cannot be timed: its methods cannot be replaced on the object") from e
         return tool
 
@@ -269,9 +262,9 @@ class Repl:
         The arguments are encoded before the clock starts and the return value after it stops, so
         recording is not counted as the tool's time.
         """
-        if self._depth:  # a tool calling its own methods is part of the call already being timed
+        if self._tool_call_depth:
             return call(*args, **kwargs)
-        self._depth += 1  # held while encoding too, so a tool method a repr calls is not listed
+        self._tool_call_depth += 1
         passed, named = encode_value(list(args), self._arrays), encode_value(kwargs, self._arrays)
         error: BaseException | None = None
         value = None
@@ -285,10 +278,10 @@ class Repl:
         finally:
             seconds = time.monotonic() - start
             returned = None if error is not None else encode_value(value, self._arrays)
-            self._depth -= 1
+            self._tool_call_depth -= 1
             facts = getattr(owner, "call_facts", None)
             if isinstance(facts, dict):
-                owner.call_facts = None  # each call reports its own
+                owner.call_facts = None
             else:
                 facts = None
             raised, message = (None, None) if error is None else (type(error).__name__, str(error))
@@ -345,7 +338,7 @@ class Repl:
         self._new_cell()
         out = io.StringIO()
         status = CellStatus.OK
-        outer, Repl.active = Repl.active, self  # a cell can run another REPL's cell, as a sub-model's tool does
+        outer, Repl.active = Repl.active, self
         try:
             body, tail = _compile_cell(code, filename)
             with (
@@ -359,7 +352,7 @@ class Repl:
                     if value is not None:
                         print(repr(value))
         except KeyboardInterrupt:
-            raise  # Ctrl-C stops the whole agent, never just one cell of it
+            raise
         except SystemExit:
             out.write("[exit() ignored: call done() to finish]\n")
         except BaseException as e:
@@ -383,14 +376,12 @@ class Repl:
 
 
 def _reason(reason: str, missing: str) -> str:
-    """``reason`` as text, or a ``ValueError`` saying ``missing`` when it is blank."""
     if not str(reason).strip():
         raise ValueError(missing)
     return str(reason)
 
 
 def _compile_cell(code: str, filename: str) -> tuple[CodeType, CodeType | None]:
-    """Split off a trailing expression so its value is echoed, as at the Python prompt."""
     tree = ast.parse(code, filename, mode="exec")
     last = tree.body[-1] if tree.body else None
     if not isinstance(last, ast.Expr):
@@ -400,7 +391,6 @@ def _compile_cell(code: str, filename: str) -> tuple[CodeType, CodeType | None]:
 
 
 def _format_error(e: BaseException) -> str:
-    """A traceback without this module's frames, so the model sees its own code and the tools'."""
     if isinstance(e, SyntaxError):
         return "".join(traceback.format_exception_only(e))
     frames = [frame for frame in traceback.extract_tb(e.__traceback__) if frame.filename != __file__]

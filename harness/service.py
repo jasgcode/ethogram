@@ -137,7 +137,7 @@ class FaultLatch:
 
     def trip(self, reason: str) -> None:
         with self._lock:
-            self._reason = self._reason or reason  # the first fault is the one to look at
+            self._reason = self._reason or reason
 
     def clear(self) -> None:
         with self._lock:
@@ -220,7 +220,6 @@ class Service:
         try:
             return self.device.reading()
         except Exception as e:
-            # The log describes a call and must never change its answer; the call itself reports a dead device.
             logger.warning("could not read the device for the log: %s: %s", type(e).__name__, e)
             return None
 
@@ -254,7 +253,7 @@ class Service:
         if method not in self.device.methods:
             return self.not_served(started, json.dumps({"method": method, "arguments": arguments}))
         moves = method not in self.device.reads
-        reading = self._reading if moves else _no_reading  # a reading moves nothing, so has no before and after
+        reading = self._reading if moves else _no_reading
 
         def record(outcome: CallOutcome, seconds: float = 0.0, **fields: Any) -> None:
             call = {"method": method, "arguments": arguments, "outcome": outcome}
@@ -273,12 +272,10 @@ class Service:
             record(CallOutcome.OUTSIDE_RUN, why=closed)
             return Answer(CallOutcome.OUTSIDE_RUN, _raised(RUN_CLOSED, f"{closed}. Readings still answer."))
         before = reading()
-        start = time.monotonic()  # the device's own time: the readings for the log are not part of it
+        start = time.monotonic()
         try:
             result = getattr(self.device.target, method)(**arguments)
         except Exception as e:
-            # What the device raised is the call's answer, and the client raises it again on its side.
-            # A refusal leaves the device free; anything else stops it until a person has looked.
             seconds = time.monotonic() - start
             raised = {"type": type(e).__name__, "message": str(e)}
             outcome = CallOutcome.REFUSED if isinstance(e, self.device.refusals) else CallOutcome.FAULT
@@ -296,8 +293,6 @@ class Service:
 
 
 def _handler(service: Service) -> type[BaseHTTPRequestHandler]:
-    """The wire: reads a request, hands it to ``service``, and sends its answer as JSON."""
-
     class Handler(QuietHandler):
         def do_POST(self) -> None:
             started = time.time()

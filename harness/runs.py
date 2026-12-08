@@ -1,8 +1,6 @@
 """Run directories read back: what each run was, how it stands, where its time went.
 
 ``harness.trajectory`` writes run directories and this module reads them, by the same filenames.
-The standard library only, so a script that counts rates or times runs needs neither the agent
-stack nor the trace viewer, which renders what this module reads.
 """
 
 import json
@@ -141,8 +139,7 @@ class Run:
         return self.header.get("recipe", {}).get("agent", {})
 
 
-def _json_lines(path: Path) -> list[dict[str, Any]]:
-    """The lines of a JSON-lines file, or none when it is not there."""
+def _complete_json_lines(path: Path) -> list[dict[str, Any]]:
     lines = path.read_text().splitlines() if path.exists() else []
     records = []
     for number, line in enumerate(lines, 1):
@@ -151,13 +148,12 @@ def _json_lines(path: Path) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             if number < len(lines):
                 raise
-            # The last line of a file that is being written can be half there.
     return records
 
 
 def read_annotations(run_dir: Path) -> list[Annotation]:
     """Every annotation about the run in ``run_dir``, superseded ones included."""
-    return [annotation_from_record(record) for record in _json_lines(run_dir / ANNOTATIONS_FILENAME)]
+    return [annotation_from_record(record) for record in _complete_json_lines(run_dir / ANNOTATIONS_FILENAME)]
 
 
 def append_annotation(run_dir: Path, annotation: Annotation) -> None:
@@ -175,8 +171,7 @@ def append_annotation(run_dir: Path, annotation: Annotation) -> None:
 def read_run(run_dir: Path) -> Run:
     steps_path, result_path = run_dir / STEPS_FILENAME, run_dir / RESULT_FILENAME
     annotations_path = run_dir / ANNOTATIONS_FILENAME
-    steps = _json_lines(steps_path)
-    # A step's images are written before its line, so these files say when the run last changed.
+    steps = _complete_json_lines(steps_path)
     files = (run_dir / HEADER_FILENAME, steps_path, result_path, annotations_path)
     record = [path for path in files if path.exists()]
     header = json.loads((run_dir / HEADER_FILENAME).read_text())
@@ -314,7 +309,7 @@ def time_text(runs: list[Run]) -> str:
     ledgers = [time_ledger(run) for run in finished]
     totals = [ledger.total for ledger in ledgers]
     model_share = sum(ledger.model for ledger in ledgers) / (sum(totals) or 1.0)
-    calls = [model_seconds(step) for run in finished for step in run.steps]  # pooled: every call is one sample
+    calls = [model_seconds(step) for run in finished for step in run.steps]
     return (
         f"runs: median {statistics.median(totals):.1f} s, slowest {max(totals):.1f} s; "
         f"the model replying was {model_share:.0%} of it; "

@@ -152,7 +152,6 @@ def _duration(run: Run) -> str:
 
 
 def _time_card(run: Run, ledger: TimeLedger) -> str:
-    """Where the run's time went: one bar, one row per part, then the model's latency and the tools."""
     if not ledger.total:
         return ""
     bar = "".join(f'<span class="t-{part}" style="width:{ledger.share(part):.2%}"></span>' for part, _ in TIME_PARTS)
@@ -216,14 +215,12 @@ def _flags(flags: list[tuple[str, bool]]) -> str:
 
 
 def _details(summary: str, text: str, attributes: str = "") -> str:
-    """A folded block of preformatted ``text``, or nothing when there is no text."""
     if not text:
         return ""
     return f"<details{attributes}><summary>{_e(summary)}</summary><pre>{_e(text)}</pre></details>"
 
 
 def _value_text(value: Any) -> str:
-    """An encoded call value as a person reads it: an array by its shape, an object by its repr."""
     if isinstance(value, dict) and "array" in value:
         return f"array{tuple(value['shape'])} {value['dtype']}"
     if isinstance(value, dict) and "repr" in value:
@@ -246,7 +243,6 @@ def call_text(call: dict[str, Any]) -> str:
 
 
 def _notes(annotations: list[Annotation]) -> str:
-    """Annotations as notes: who judged, what, and why. Superseded ones are left out."""
     return "".join(
         f'<div class="note">{_e(f"{note.source} {note.author}: {note.kind} = {json.dumps(note.value)}")}'
         + (f" ({_e(note.reason)})" if note.reason else "")
@@ -256,7 +252,6 @@ def _notes(annotations: list[Annotation]) -> str:
 
 
 def _about_step(annotations: list[Annotation], step: int) -> list[Annotation]:
-    """The annotations on step ``step`` or on one of its calls."""
     return [
         note
         for note in annotations
@@ -316,7 +311,6 @@ def render_index(runs: list[Run], fingerprint: str | None) -> str:
 
 
 def _reply_html(step: dict[str, Any]) -> str:
-    """The model's reply as it wrote it: prose, then each code block marked as run or not run."""
     reply, parts, position = step["reply"], [], 0
     for number, block in enumerate(CODE_BLOCK.finditer(reply)):
         prose = reply[position : block.start()].strip()
@@ -468,11 +462,6 @@ def export_run(run_dir: Path) -> str:
 
 
 class _Runs:
-    """The runs under one directory as they are now.
-
-    A run with a result never changes, so it is read again only when an annotation is added to it.
-    """
-
     def __init__(self, runs_dir: Path):
         self.runs_dir = runs_dir
         self._finished: dict[str, tuple[float | None, Run]] = {}

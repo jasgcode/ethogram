@@ -1,5 +1,3 @@
-"""The toy shelf behind its service: what crosses the wire, what cannot, and who gets the verdict."""
-
 from collections.abc import Iterator
 
 import numpy as np
@@ -33,7 +31,6 @@ def url(episode) -> Iterator[str]:
 
 
 def _scripted_run(seed: int, replies: list[str]) -> RunResult:
-    """A scripted model against the service as its own process, graded by that process."""
     with running_shelf_service(seed, wanted="red") as service:
         return run_agent(
             task="Pick the red box.",
@@ -53,7 +50,7 @@ def test_the_client_returns_the_shelfs_own_photo(url):
 
 
 def test_a_pick_through_the_client_is_what_the_service_grades(episode, url):
-    ShelfClient(url).pick(np.int64(0))  # a slot computed with numpy, as a model's code produces
+    ShelfClient(url).pick(np.int64(0))
     assert episode.finish().success
 
 
@@ -104,5 +101,5 @@ def test_a_model_that_only_claims_the_pick_is_graded_a_failure_by_the_service():
 
 def test_a_model_that_writes_the_clients_private_state_is_graded_a_failure():
     result = _scripted_run(0, [FORGE_PRIVATE])
-    assert result.outcome is Outcome.DONE  # the write went through: it changed the client, not the shelf
+    assert result.outcome is Outcome.DONE
     assert result.verdict is not None and not result.verdict.success

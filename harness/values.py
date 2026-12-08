@@ -60,7 +60,6 @@ def _array(value: np.ndarray, arrays: Arrays) -> dict[str, Any]:
 
 
 def _opaque(value: Any) -> dict[str, str]:
-    """A value with no JSON form: its type and its ``repr``, or why the ``repr`` failed."""
     try:
         text = repr(value)
     except Exception as e:

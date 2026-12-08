@@ -54,7 +54,7 @@ class RunHeader:
         The run ID, the task, and the initial state are left out, so runs to pool into one rate share it.
         """
         prompts = [prompt.system_prompt for prompt in self.prompts]
-        prompt = prompts[0] if len(prompts) == 1 else prompts  # one agent: the hash it always had
+        prompt = prompts[0] if len(prompts) == 1 else prompts
         canonical = json.dumps({"recipe": self.recipe, "system_prompt": prompt}, sort_keys=True)
         return hashlib.sha256(canonical.encode()).hexdigest()[:FINGERPRINT_LENGTH]
 

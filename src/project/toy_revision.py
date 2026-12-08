@@ -45,7 +45,6 @@ class CameraShelf:
 
 
 def _trial(source: str, shelf: Shelf, color: str, view: Callable[[Shelf], Any]) -> Verdict:
-    """Run ``source``'s ``policy`` once on ``view(shelf)``, with no model, and grade the shelf."""
     observation = Repl({"shelf": view(shelf), "np": np}, ReplConfig()).run(f"{source}\n{POLICY}(shelf)")
     if observation.status is not CellStatus.OK:
         last_line = observation.text.strip().splitlines()[-1]
@@ -54,7 +53,6 @@ def _trial(source: str, shelf: Shelf, color: str, view: Callable[[Shelf], Any]) 
 
 
 def _score(library: Library, color: str, seeds: Sequence[int], view: Callable[[Shelf], Any]) -> tuple[bool, str]:
-    """Whether the stored program picks ``color`` on every seed's shelf, and a sentence saying how it did."""
     if POLICY not in library.names():
         return False, f"no program is stored under {POLICY!r}"
     source = library.read(POLICY)

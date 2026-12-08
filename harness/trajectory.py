@@ -188,7 +188,7 @@ class DirectoryRecorder:
 
     def start(self, header: RunHeader) -> None:
         self.run_dir = self.runs_dir / f"{time.strftime(RUN_TIME_FORMAT)}-{header.fingerprint}"
-        self.run_dir.mkdir(parents=True)  # two runs of one recipe in one second: fail, never merge
+        self.run_dir.mkdir(parents=True)
         self.run_id = header.run_id
         _write_json(self.run_dir / HEADER_FILENAME, header_record(header, provenance(self.repo), time.time()))
 

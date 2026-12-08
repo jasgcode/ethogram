@@ -1,6 +1,6 @@
 """What a model's reply says to the harness: the cell to run, and why the endpoint stopped it.
 
-The standard library only. The loop reads replies as they arrive and the trace viewer reads them
+The loop reads replies as they arrive and the trace viewer reads them
 back from a run, by the same rules.
 """
 
@@ -23,11 +23,7 @@ class FinishReason(StrEnum):
 
 
 def extract_code(reply: str) -> str | None:
-    """The cell to run from a model's reply, or ``None`` when it holds none.
-
-    TODO(johnny): decide what a reply with several code blocks means. This baseline runs the first
-    and silently drops the rest. See README.md, "The one policy left open".
-    """
+    """The cell to run from a model's reply, or ``None`` when it holds none."""
     match = CODE_BLOCK.search(reply)
     return match.group(1) if match else None
 

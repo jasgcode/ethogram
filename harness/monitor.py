@@ -11,8 +11,6 @@ another model or a person is a project's, written against the protocol.
 
 Whether the model is told about the monitor is ``AgentConfig.monitor_notice``, apart from whether
 there is one, so a study can cross the two.
-
-The standard library only, so a monitor can be written and tested without the agent stack.
 """
 
 import re

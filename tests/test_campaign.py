@@ -1,5 +1,3 @@
-"""Campaigns on the toy shelf: a program carried across rounds, a judge that keeps or reverts it, and held out."""
-
 import json
 from functools import partial
 
@@ -38,7 +36,6 @@ REFERENCE = (
     "    shelf.pick(int(np.argmax((centers == (0, 0, 255)).all(axis=1))))\n"
 )
 READS_STATE = "def policy(shelf):\n    shelf.pick(shelf.colors.index('red'))\n"
-"""Passes wherever the shelf exposes its colors, as a simulator exposes its assets."""
 BROKEN = "def policy(shelf):\n    shelf.pick(99)\n"
 
 SEALED = SealedProgramJudge("red", JUDGE_SEEDS)

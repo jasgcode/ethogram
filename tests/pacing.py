@@ -1,11 +1,7 @@
-"""A clock a test moves by hand, and a scripted model that takes time on it."""
-
 from harness.chat import Reply, ScriptedChat
 
 
 class Clock:
-    """Stands in for the ``time`` module of the loop and the REPL: nothing passes unless a test says so."""
-
     def __init__(self) -> None:
         self.now = 0.0
 
@@ -17,8 +13,6 @@ class Clock:
 
 
 class Paced:
-    """A scripted model: each reply takes ``seconds``, after ``waits`` seconds lost to the endpoint."""
-
     def __init__(self, clock: Clock, replies: list[str], seconds: float, waits: float = 0.0):
         self.clock, self.seconds, self.waits, self._chat = clock, seconds, waits, ScriptedChat(replies)
 

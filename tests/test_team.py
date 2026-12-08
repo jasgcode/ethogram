@@ -1,5 +1,3 @@
-"""Several scripted agents on one task: whose turn it is, what they share, and how they talk."""
-
 import pytest
 
 from harness import loop
@@ -53,7 +51,7 @@ def test_agents_take_turns_in_the_order_given_and_each_keeps_its_own_variables()
     result, recorder = _run(members)
     assert [(step.index, step.agent) for step in recorder.steps] == [(1, "ada"), (2, "bo"), (3, "ada"), (4, "bo")]
     assert recorder.steps[2].observation.text == "1" and result.answer == "2"
-    assert recorder.steps[1].variables == "mine = 2"  # bo never sees ada's variable
+    assert recorder.steps[1].variables == "mine = 2"
 
 
 def test_agents_that_hold_the_same_tool_share_one_world_and_either_can_end_the_run():
@@ -64,7 +62,7 @@ def test_agents_that_hold_the_same_tool_share_one_world_and_either_can_end_the_r
     assert (result.outcome, result.answer, result.steps) == (Outcome.DONE, "on", 2)
     assert result.verdict == Verdict(True, "the lamp is on") and recorder.results == [result]
     assert [[call.name for call in step.observation.calls] for step in recorder.steps] == [
-        ["lamp.switch_on"],  # each call is recorded for the agent that made it, and only for that agent
+        ["lamp.switch_on"],
         ["lamp.is_on"],
     ]
 
@@ -80,7 +78,7 @@ def test_what_an_agent_tells_the_others_is_shown_to_each_of_them_before_it_next_
     ada_first, bo, cy, ada_again = recorder.steps
     assert ada_first.told == ("the switch is on the left",) and ada_first.heard == ()
     assert bo.heard == ("ada: the switch is on the left",) and cy.heard == ("ada: the switch is on the left",)
-    assert ada_again.heard == ("cy: thanks",)  # never its own message
+    assert ada_again.heard == ("cy: thanks",)
     told_bo = members[1].chat.prompts[0][-1]["content"]
     assert told_bo == "Task: Switch the lamp on.\n\n[from your team]\nada: the switch is on the left"
     told_ada = members[0].chat.prompts[1][-1]["content"]
@@ -196,5 +194,5 @@ def test_a_shared_tools_facts_about_a_call_go_to_the_agent_that_made_it():
     calls = [step.observation.calls for step in recorder.steps]
     assert [len(made) for made in calls] == [1, 1, 1]
     assert [made[0].facts for made in calls] == [{"frame_age": 0.1}, {"frame_age": 0.2}, {"frame_age": 0.3}]
-    camera.frame()  # a call from outside any cell, as a grader makes, is nobody's
+    camera.frame()
     assert camera.call_facts == {"frame_age": 0.4}

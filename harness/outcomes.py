@@ -1,8 +1,4 @@
-"""How a cell and a run end, and how the world judges a run.
-
-The standard library only, so a grader, a world's own process, and the trace viewer can use these
-without the chat client or the REPL.
-"""
+"""How a cell and a run end, and how the world judges a run."""
 
 from dataclasses import dataclass
 from enum import StrEnum
