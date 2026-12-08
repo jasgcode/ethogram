@@ -105,8 +105,10 @@ uv run python -m harness.digest
 - A grader is a function the experiment holds: never a tool, and never a public method of one,
   because the model is shown those and could call it. A grader that cannot judge returns
   `None`; it never guesses.
-- `harness/` must not import from `src/` or `experiments/`; project code imports `harness`, never
-  the other way.
+- `harness/` must not import from `project/` or `experiments/`; project code imports `harness`, never
+  the other way, and only the names `tach.toml` lists under `[[interfaces]]`. `tests/test_boundaries.py`
+  enforces both; add a `[[modules]]` entry there when you add a top-level package, and widen the
+  interface in the same commit as the code that first needs a new `harness` name.
 - `harness/DIGEST` identifies this copy of the harness. It equals ethogram's at some commit, or the
   harness was changed here on purpose, and the commit that changes the digest says which.
 
@@ -117,14 +119,18 @@ rules and a template for each kind.
 
 - Read `docs/index.md` at the start of a task. Open only the files it points to.
 - Add a decision (`docs/decisions/NNNN-<slug>.md`) when a change chooses between options, in the
-  same commit as the change. Never rewrite a past decision; supersede it with a new one.
+  same commit as the change. Never rewrite a past decision; supersede it with a new one. Ask the
+  owner for its `Why` rather than writing one yourself.
 - Work on an experiment through its file. Open `docs/experiments/<slug>.md` before its first run,
   launch with `--experiment <slug>`, append dated entries to its `Log` as results arrive, and close
   it with a `Conclusion` that cites runs by directory name. A dead end closes too, saying why.
+  Before launching, ask the owner what they expect and record it as the entry's `Expected:` line.
 - A success rate counts graded runs only. Write the number of void runs (crashed, interrupted, or
   with no `result.json`) beside it, and never repeat a graded run to replace its result.
 - Write specs and implementation plans to `docs/designs/` (`YYYY-MM-DD-<slug>-design.md`,
   `YYYY-MM-DD-<slug>-plan.md`), not to the repository root.
+- Add each newly cited source to `docs/bibliography.md` in the same commit.
+- `docs/` is the canonical copy of every doc, including ones exported from elsewhere.
 - Run `uv run python -m harness.docs` before committing a change under `docs/`.
 
 ## Commits
@@ -212,7 +218,7 @@ Watch for and eliminate these patterns in generated code:
 ## Code Reuse
 
 Before writing any utility function, helper, or data structure, search `harness/` and
-`src/project/`, then `pyproject.toml` for available third-party packages. If a suitable
+`project/`, then `pyproject.toml` for available third-party packages. If a suitable
 implementation exists, use it. Do not create parallel implementations.
 
 ## Testing

@@ -1,7 +1,7 @@
 # harness
 
 `harness` runs a chat model against a persistent Python namespace and records what happened. The
-project's own code lives in `src/` and `experiments/` and imports `harness`; `harness` never
+project's own code lives in `project/` and `experiments/` and imports `harness`; `harness` never
 imports it.
 
 ## Modules

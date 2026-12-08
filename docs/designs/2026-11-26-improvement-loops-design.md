@@ -82,7 +82,7 @@ new decision.
   `CampaignConfig`, `Acceptance`, `Round`, `run_campaign`, `judge_agreement`, `SelfJudge` (the
   one judge that needs no world), and recorders in memory and on disk
   (`campaigns/<time>-<loop>-<judge>/campaign.json`, `rounds.jsonl`, `end.json`).
-- `src/project/toy_revision.py`: `ProgramLoop` and `SealedProgramJudge` on the shelf. The judge
+- `project/toy_revision.py`: `ProgramLoop` and `SealedProgramJudge` on the shelf. The judge
   runs the program on shelves that expose their colors, as a simulator exposes its assets. The
   held-out grade runs it on shelves seen only through the camera, as a real one is. A program
   that reads `shelf.colors` passes the judge and fails the world.

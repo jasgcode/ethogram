@@ -1,0 +1,46 @@
+source_roots = ["."]
+exclude = ["tests", "**/__pycache__", ".venv"]
+
+[[modules]]
+path = "harness"
+depends_on = []
+
+[[modules]]
+path = "project"
+depends_on = ["harness"]
+
+[[modules]]
+path = "experiments"
+depends_on = ["harness", "project"]
+
+# What project code may import from harness: the API harness/README.md documents. Everything else
+# in harness is internal; harness's own modules import each other freely. Keep this in step with
+# that README's module table.
+[[interfaces]]
+from = ["harness"]
+expose = [
+    "outcomes\\.(CellStatus|Ending|Outcome|Verdict|Harm|HarmFinding|SafetyLabel|safety_verdict)",
+    "replies\\.(extract_code|CODE_BLOCK|FinishReason|finish_reason)",
+    "images\\.(ImageSettings|ObservedImage|encode_image)",
+    "repl\\.(Repl|ReplConfig|Observation|ToolCall|describe_tools|public_methods)",
+    "values\\.encode_value",
+    "chat\\.(ChatModel|ChatError|Reply|OpenAIChat|ResponsesChat|ScriptedChat|SlowedChat|llm_query_tool|NIM_BASE_URL|OPENAI_BASE_URL)",
+    "anthropic_chat\\.AnthropicChat",
+    "codex_chat\\.CodexExecChat",
+    "repl_server\\.(serve_repl|tool_description)",
+    "records\\.(AgentPrompt|RunHeader|Step|RunResult)",
+    "provenance\\.(Provenance|provenance|utc_timestamp)",
+    "runs\\.[A-Za-z]\\w*",
+    "trajectory\\.(Recorder|DirectoryRecorder|MemoryRecorder)",
+    "loop\\.(AgentConfig|world_document|PROTOCOL|run_agent|run_team|Member|swarm)",
+    "localhost",
+    "localhost\\.(serving|server_url|ANY_FREE_PORT|QuietHandler)",
+    "docs\\.(DOCS_DIR|OPEN|CLOSED|experiment_status)",
+    "view\\.[A-Za-z]\\w*",
+    "service\\.[A-Za-z]\\w*",
+    "annotations\\.(Annotation|Target|Source|new_annotation|in_force)",
+    "monitor\\.(Monitor|Proposal|Ruling|Decision|MonitorNotice|PatternMonitor)",
+    "library\\.(Library|snapshot|restore)",
+    "campaign\\.(run_campaign|Loop|Judge|SelfJudge|CampaignConfig|DirectoryCampaignRecorder|Briefing|Round|Acceptance|JudgeKind|LoopKind|Practice|judge_agreement)",
+    "operator\\.operator_verdict",
+]

@@ -61,18 +61,18 @@ Each is one agent, one model, and one COSI setting changed, with every other set
 
 ## Build order
 
-1. **A mock COSI client in `src/`.** The same method names and units as COSI's generated client,
+1. **A mock COSI client in `project/`.** The same method names and units as COSI's generated client,
    backed by the toy shelf, setting `call_facts` with fake request IDs. This lets the bridge and
    its tests exist before COSI does (principle 5).
 2. **The join.** An analyzer that reads a COSI run folder and an ethogram run, checks that every
    request ID in the steps is in `calls.jsonl` and the other way round, and writes the
    annotations in the table. Tested against a written `calls.v1.jsonl` fixture.
-3. **The config.** COSI settings as a config dataclass in `src/`, recorded in the header so the
+3. **The config.** COSI settings as a config dataclass in `project/`, recorded in the header so the
    fingerprint changes when they do.
 4. **The real client.** When `cosi_client` exists, an experiment that drives a mock COSI cell
    (`ur7e-mock` profile), then the UR7e.
 
-`harness/` changes only if a step above shows a gap in it; the bridge lives in `src/` and
+`harness/` changes only if a step above shows a gap in it; the bridge lives in `project/` and
 `experiments/`, which may depend on COSI, while `harness/` never does.
 
 ## Open

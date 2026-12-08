@@ -11,6 +11,8 @@ The model has one action: run a cell of Python against tools in a persistent nam
 follows [poorin-lite](https://github.com/jasgcode/poorin-lite)'s conventions. ethogram was called
 e_repl until December 2026 ([0025](docs/decisions/0025-e-repl-is-renamed-ethogram.md)).
 
+Why it is built this way: [design philosophy](docs/DESIGN.md).
+
 ## What it is for
 
 | Question | What answers it |
@@ -60,17 +62,39 @@ suites belong in Inspect Robots ([0021](docs/decisions/0021-e-repl-studies-agent
 | Varies | Policy, embodiment, benchmark | Instructions, tools, limits, clock, teammates |
 | LLM acts by | One guarded motion per tool call | Python composing tools in a persistent REPL |
 
-## Start
+## Start a project
 
 ```bash
 git clone https://github.com/jasgcode/ethogram my-project && cd my-project
 rm -rf .git && git init -b main
-mv src/project src/my_project   # then rename `project` in pyproject.toml and the imports
-uv sync && uv run pytest
+mv project my_project
+# Rename `project` to `my_project` in pyproject.toml (`packages`, isort's `known-first-party`,
+# ty's `include`), in tach.toml (`[[modules]]`), and in the imports (`from project.toy import ...`),
+# and set `[project] name`.
+uv sync
+uv run pytest
 ```
+
+Clone rather than copy: a copied `.venv` keeps scripts that run the template's interpreter, and a
+copy brings along `runs/`.
 
 `harness/DIGEST` marks your copy of the harness. After changing it, run
 `uv run python -m harness.digest`.
+
+## Layout
+
+| Path | Holds |
+|---|---|
+| `harness/` | the loop, REPL, chat clients, and records ([design and API](harness/README.md)); imports nothing else here |
+| `project/` | your code: the tools the model drives, the worlds, their graders, and the instructions that describe them |
+| `experiments/` | commands that wire tools, a model, and a recorder into a run |
+| `tests/` | tests for all three |
+| `docs/` | decisions, experiments, designs, and sources ([rules](docs/README.md), [index](docs/index.md), [design philosophy](docs/DESIGN.md), [bibliography](docs/bibliography.md)) |
+
+Imports run `harness` ← `project` ← `experiments`, and `project` uses only the `harness` names
+`tach.toml` lists; `uv run pytest` fails on a crossing ([0029](docs/decisions/0029-tach-enforces-import-boundaries-and-project-moves-to-the-root.md)).
+
+## Run an agent
 
 ```python
 result = run_agent(
@@ -101,35 +125,6 @@ uv run python -m harness.view serve   # read runs in a browser, live
 Each turn the model writes one ` ```repl ` block. The harness replies with the output, the
 trailing value, images passed to `show()`, and a summary of every variable. The run ends with
 `done()`, `give_up()`, or `refuse()`, and the grader writes the verdict to `result.json`.
-
-## Layout
-
-| Path | Holds |
-|---|---|
-| `harness/` | the loop, REPL, chat client, and records ([API](harness/README.md)); never imports the rest |
-| `src/project/` | the tools the model drives and the instructions that describe them |
-| `experiments/` | commands that wire tools, a model, and a recorder into a run |
-| `tests/` | tests for all three |
-| `docs/` | decisions, experiments, designs ([rules](docs/README.md), [index](docs/index.md)) |
-
-## The principles
-
-1. **One action.** A capability is a Python object, never a tool schema.
-2. **Tools describe themselves.** The prompt lists each signature and docstring's first line.
-3. **Errors are observations.** A refused call raises with what was wrong and what is allowed.
-4. **The REPL is not a sandbox.** Safety limits live in the tool that drives the hardware.
-5. **Mock and real tools share names and units.**
-6. **What changes results is in a config**, recorded and hashed into the run's fingerprint.
-7. **Every run is recorded as it happens**, crashes and Ctrl-C included.
-8. **The harness reads no environment variables.**
-9. **The world grades**, after the last cell, with a grader the model cannot call.
-10. **One clock times everything** ([design](docs/designs/2026-11-26-time-and-latency-design.md)).
-
-## The one policy left open
-
-`extract_code` in [`harness/replies.py`](harness/replies.py) runs the first code block of a reply
-and drops the rest. Running them all, or refusing the reply, are the alternatives; on a robot the
-choice decides whether an unseen motion can run. Choose, and record a decision.
 
 ## Not here yet
 
