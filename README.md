@@ -1,6 +1,6 @@
 # ethogram
 
-Behavioral studies of embodied AI agents: what they did, why, and what changes it.
+Agentic robotics framework focusing on behavioral studies of embodied AI agents: what they did, why, and what changes it.
 
 In ethology, an ethogram is a catalogue of a species' observed behaviour. This one is built for
 language-model agents that control robots. The agent is the object of study: what it does, what
