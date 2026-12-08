@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from functools import partial
 
@@ -58,7 +59,7 @@ def test_a_scripted_model_picks_the_red_box_and_the_run_is_on_disk(tmp_path, see
 
     run_dir = recorder.run_dir
     header = json.loads((run_dir / "run.json").read_text())
-    assert run_dir.name.endswith(header["fingerprint"])
+    assert re.fullmatch(r"toy-pick-\d{4}-\d{2}-\d{2}", run_dir.name)
     assert header["task"] == "Pick the red box." and header["experiment"] == "toy-pick"
     assert header["initial_state"] == {"seed": seed}
     assert header["system_prompt"] == f"{header['world_document']}\n\n{header['protocol']}"

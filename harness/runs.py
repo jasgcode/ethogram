@@ -3,6 +3,7 @@
 ``harness.trajectory`` writes run directories and this module reads them, by the same filenames.
 """
 
+import itertools
 import json
 import math
 import re
@@ -190,11 +191,42 @@ def read_run(run_dir: Path) -> Run:
     )
 
 
+def claim_dir(parent: Path, label: str | None, day: str) -> Path:
+    """Create and return the first free directory of ``day`` under ``parent``, named so a person can say it.
+
+    ``2026-12-08`` for the day's first, then ``2026-12-08-2``; a label goes in front and is counted
+    on its own (``toy-lr-2026-12-08``). Creating the directory is the claim: of two recorders racing
+    for one name, one gets it and the other takes the next.
+    """
+    parent.mkdir(parents=True, exist_ok=True)
+    stem = day if label is None else f"{label}-{day}"
+    for count in itertools.count(1):
+        path = parent / (stem if count == 1 else f"{stem}-{count}")
+        try:
+            path.mkdir()
+        except FileExistsError:
+            continue
+        return path
+    raise AssertionError("unreachable: the counts never run out")
+
+
+def _started(run_dir: Path) -> str:
+    """The run's start time as ``run.json`` records it; empty for a header that cannot be read yet."""
+    try:
+        return str(json.loads((run_dir / HEADER_FILENAME).read_text()).get("started", ""))
+    except (OSError, json.JSONDecodeError):
+        return ""
+
+
 def run_names(runs_dir: Path) -> list[str]:
-    """The run directories under ``runs_dir``, newest first. A directory without ``run.json`` is not a run."""
+    """The run directories under ``runs_dir``, newest first by start time.
+
+    A directory without ``run.json`` is not a run.
+    """
     if not runs_dir.is_dir():
         return []
-    return sorted((path.name for path in runs_dir.iterdir() if (path / HEADER_FILENAME).is_file()), reverse=True)
+    runs = [path for path in runs_dir.iterdir() if (path / HEADER_FILENAME).is_file()]
+    return [path.name for path in sorted(runs, key=lambda path: (_started(path), path.name), reverse=True)]
 
 
 def read_runs(runs_dir: Path) -> list[Run]:

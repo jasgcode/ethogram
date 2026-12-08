@@ -4,7 +4,7 @@ A run directory is a trajectory: the system prompt, every reply, the code that r
 and the JPEGs the model was shown. Steps are appended as they happen, so a run that is interrupted
 or crashes keeps everything up to that point.
 
-    runs/20261117-142501-3f9a1c2e/     start time, then the recipe's fingerprint
+    runs/toy-lr-2026-12-08-2/          the experiment, the day, and the count that day
       run.json                         run ID, task, initial state, prompt, recipe, experiment, provenance, start time
       steps.jsonl                      one line per step: all the model wrote and thought, all it was shown, its calls
       step003_0.jpg                    the images of step 3
@@ -38,10 +38,11 @@ from harness.runs import (
     STEPS_FILENAME,
     append_annotation,
     call_arrays_filename,
+    claim_dir,
     image_filename,
 )
 
-RUN_TIME_FORMAT = "%Y%m%d-%H%M%S"
+RUN_DAY_FORMAT = "%Y-%m-%d"
 
 
 class Recorder(Protocol):
@@ -187,8 +188,7 @@ class DirectoryRecorder:
         self.repo = repo
 
     def start(self, header: RunHeader) -> None:
-        self.run_dir = self.runs_dir / f"{time.strftime(RUN_TIME_FORMAT)}-{header.fingerprint}"
-        self.run_dir.mkdir(parents=True)
+        self.run_dir = claim_dir(self.runs_dir, header.experiment, time.strftime(RUN_DAY_FORMAT))
         self.run_id = header.run_id
         _write_json(self.run_dir / HEADER_FILENAME, header_record(header, provenance(self.repo), time.time()))
 

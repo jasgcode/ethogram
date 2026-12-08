@@ -1,4 +1,5 @@
 import json
+import re
 from functools import partial
 
 import numpy as np
@@ -132,6 +133,8 @@ def test_a_campaign_is_written_to_its_directory(tmp_path):
     recorder = DirectoryCampaignRecorder(tmp_path / "campaigns", repo=tmp_path)
     campaign([store(REFERENCE), store(BROKEN)], rounds=2, recorder=recorder)
     header = json.loads((recorder.campaign_dir / "campaign.json").read_text())
+    label = f"{header['loop']['kind']}-{header['judge']['kind']}"
+    assert re.fullmatch(rf"{label}-\d{{4}}-\d{{2}}-\d{{2}}", recorder.campaign_dir.name)
     rounds = [json.loads(line) for line in (recorder.campaign_dir / "rounds.jsonl").read_text().splitlines()]
     end = json.loads((recorder.campaign_dir / "end.json").read_text())
     assert header["loop"] == {"kind": "program", "color": "red", "held_out_seeds": list(HELD_OUT_SEEDS)}

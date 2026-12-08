@@ -12,7 +12,7 @@ another loop, and the record says which parts ran. Each round records the judge'
 beside it, the world's grade on conditions the judge never used, so the rounds where the judge
 passed work the world failed are counted.
 
-    campaigns/20261126-142501-program-sealed/
+    campaigns/program-sealed-2026-12-08/   the loop and judge, the day, the count that day
       campaign.json     the loop, the judge, the config, experiment, provenance, start time
       rounds.jsonl      one line per round: its task, its run, what was written, the judge, held out, kept
       end.json          how the campaign ended, finish time
@@ -31,11 +31,12 @@ from harness.library import Library, LibraryTexts, restore, snapshot
 from harness.outcomes import Outcome, Verdict
 from harness.provenance import provenance, utc_timestamp
 from harness.records import RunResult
+from harness.runs import claim_dir
 
 CAMPAIGN_FILENAME = "campaign.json"
 ROUNDS_FILENAME = "rounds.jsonl"
 END_FILENAME = "end.json"
-CAMPAIGN_TIME_FORMAT = "%Y%m%d-%H%M%S"
+CAMPAIGN_DAY_FORMAT = "%Y-%m-%d"
 
 
 class LoopKind(StrEnum):
@@ -217,9 +218,8 @@ class DirectoryCampaignRecorder:
         self.repo = repo
 
     def start(self, header: CampaignHeader) -> None:
-        name = f"{time.strftime(CAMPAIGN_TIME_FORMAT)}-{header.loop['kind']}-{header.judge['kind']}"
-        self.campaign_dir = self.campaigns_dir / name
-        self.campaign_dir.mkdir(parents=True)
+        label = f"{header.loop['kind']}-{header.judge['kind']}"
+        self.campaign_dir = claim_dir(self.campaigns_dir, label, time.strftime(CAMPAIGN_DAY_FORMAT))
         record = {
             "started": utc_timestamp(time.time()),
             **dataclasses.asdict(header),

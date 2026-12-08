@@ -19,7 +19,7 @@ docs/
 ```
 
 A slug is lowercase letters, digits, and hyphens. Results live in the run directories under
-`runs/`: an experiment's conclusion cites runs by their directory name (`20261117-142501-3f9a1c2e`)
+`runs/`: an experiment's conclusion cites runs by their directory name (`toy-lr-2026-12-08-2`)
 and does not copy transcripts or tables of them.
 
 ## Headers
@@ -70,7 +70,7 @@ to it.
 An experiment is a question. Open its file before its first run, and launch every run for it with
 `--experiment <slug>`; the launcher refuses a slug with no file here, or a closed one, and records
 the slug in each run's `run.json`. Runs that share a recipe share the fingerprint in their
-directory name, so a success rate is a count over directories with one fingerprint.
+`run.json`, so a success rate is a count over runs with one fingerprint.
 
 A run counts when its `result.json` holds a verdict. The rate is the runs whose verdict is a
 success over the runs that have a verdict. A run that crashed or was stopped with Ctrl-C has no

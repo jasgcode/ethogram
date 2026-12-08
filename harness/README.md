@@ -198,7 +198,12 @@ dataclass into its recipe and writes an int in a field declared `float` as a flo
 
 ## Run directories
 
-`DirectoryRecorder(runs_dir, repo)` writes `runs_dir/<start time>-<fingerprint>/`:
+`DirectoryRecorder(runs_dir, repo)` writes `runs_dir/<name>/`, where the name is the day and its
+count that day, with the experiment's slug in front when the run has one: `2026-12-08`, then
+`2026-12-08-2`; `toy-lr-2026-12-08` for a run of `toy-lr`. `runs.claim_dir` creates it, and
+creating it is the claim, so two recorders starting at once get different names. Runs are listed
+newest first by the start time in `run.json`, and the fingerprint is read from there, never from
+the name (decision 0032).
 
 | File | Holds |
 |---|---|
