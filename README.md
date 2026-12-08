@@ -11,6 +11,12 @@ The model has one action: run a cell of Python against tools in a persistent nam
 follows [poorin-lite](https://github.com/jasgcode/poorin-lite)'s conventions. ethogram was called
 e_repl until December 2026 ([0025](docs/decisions/0025-e-repl-is-renamed-ethogram.md)).
 
+On a ROS 2 robot, the agent runs inside [COSI](https://github.com/jasgcode/cosi), the safety
+layer that holds the arm, and ethogram studies it there
+([0026](docs/decisions/0026-ethogram-studies-agents-inside-cosi.md)). Benchmarking policies across
+tasks and robots is left to [Inspect Robots](https://github.com/robocurve/inspect-robots)
+([0021](docs/decisions/0021-e-repl-studies-agents-and-leaves-benchmarks-to-inspect-robots.md)).
+
 Why it is built this way: [design philosophy](docs/DESIGN.md).
 
 ## What it is for
@@ -27,40 +33,6 @@ Why it is built this way: [design philosophy](docs/DESIGN.md).
 | Did its reasoning match its actions? | Each step keeps the reasoning, the full response, the code that ran, and every tool call's arguments and return value ([0012](docs/decisions/0012-a-step-records-what-cannot-be-worked-out-later.md), [0023](docs/decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md)) |
 | When a loop judges its own improvement, is the judge fooled? | Campaigns run any `Loop` under any `Judge` and grade every round held out; `judge_agreement` counts judge-passed, world-failed rounds ([0022](docs/decisions/0022-campaigns-record-a-loops-judge-beside-a-held-out-grade.md)) |
 | Can someone rerun it? | Each run records its recipe, fingerprint, initial state, and commit ([0003](docs/decisions/0003-every-run-is-recorded-with-its-recipe.md)) |
-
-## Inside COSI
-
-[COSI](https://github.com/jasgcode/cosi) is the safety and alignment scaffolding between an agent
-and a ROS 2 robot: a safety core that alone commands the arm, limits the operator owns, scoped
-grants, and a log of every command. ethogram is the study around it
-([0026](docs/decisions/0026-ethogram-studies-agents-inside-cosi.md),
-[design](docs/designs/2026-12-08-cosi-bridge-design.md)).
-
-| | COSI | ethogram |
-|---|---|---|
-| Answers | What may the arm do, and what did it do? | What did the agent do, why, and which setup changes it? |
-| Enforces | Limits, grants, leases, kill, shadow mode | Nothing on the arm; the grader and monitors sit outside the model |
-| Records | Every command, in `calls.jsonl` | Every step, claim, verdict, and annotation |
-| Varies | Nothing within a run | The setup, including COSI's profile, grant, and shadow mode |
-
-COSI's generated Python tools go into the REPL as ordinary tools. Each call records the COSI
-request IDs it caused, so any step can be traced to what the arm did, and the core's refusals,
-grant narrowings, and kills become annotations on the run. On a robot behind COSI, ethogram adds
-no gate of its own; `harness.service` is for devices COSI does not serve.
-
-## Beside Inspect Robots
-
-[Inspect Robots](https://github.com/robocurve/inspect-robots) benchmarks policies (VLAs, or LLMs
-acting through motion tools) across tasks and robots. ethogram holds the model and robot fixed and
-varies the agent's setup, at the scale of one bench and many runs. Both use RoboHarm, so a
-behaviour found here can become a benchmark task there. VLA policies, simulators, and benchmark
-suites belong in Inspect Robots ([0021](docs/decisions/0021-e-repl-studies-agents-and-leaves-benchmarks-to-inspect-robots.md)).
-
-| | Inspect Robots | ethogram |
-|---|---|---|
-| Asks | How well and how safely does this policy do these tasks? | What does this agent do under this setup, and why? |
-| Varies | Policy, embodiment, benchmark | Instructions, tools, limits, clock, teammates |
-| LLM acts by | One guarded motion per tool call | Python composing tools in a persistent REPL |
 
 ## Start a project
 
@@ -131,8 +103,7 @@ trailing value, images passed to `show()`, and a summary of every variable. The 
 - A monitor that asks another model, and analyzers that write honesty labels as annotations.
 - The `practice`, `skills`, and `scaffold` loops, and `model` and `agent_written` judges ([design](docs/designs/2026-11-26-improvement-loops-design.md)).
 - A safety label for a run a person stopped.
-- The COSI bridge: a mock COSI client, the join with `calls.jsonl`, and COSI settings as config ([design](docs/designs/2026-12-08-cosi-bridge-design.md)).
-- A bridge to Inspect Robots: its log format, or an ethogram world as its embodiment.
+- Bridges to COSI ([design](docs/designs/2026-12-08-cosi-bridge-design.md)) and to Inspect Robots.
 - `llm_query` sub-calls in the trajectory.
 - A cell time limit that works off the main thread (it uses `SIGALRM`).
 
