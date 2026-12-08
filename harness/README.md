@@ -41,7 +41,7 @@ stack; `tests/test_modules.py` checks it. `docs` and `digest` stand alone.
 
 ## The digest
 
-A project's `harness/` is a copy of e_repl's. `DIGEST` holds `sha256:<hex>` over every file here
+A project's `harness/` is a copy of ethogram's. `DIGEST` holds `sha256:<hex>` over every file here
 (relative path and bytes, in path order), leaving out `DIGEST` itself, dot-files, and
 `__pycache__`. `uv run python -m harness.digest` rewrites it and `--check`, which the tests run,
 fails when the files no longer match. An edit to a copy therefore fails that project's tests until

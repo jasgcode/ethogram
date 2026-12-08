@@ -1,5 +1,5 @@
 [project]
-name = "e_repl"
+name = "ethogram"
 version = "0.1.0"
 description = "A template for agents that act through one persistent Python REPL, with every run recorded."
 readme = "README.md"

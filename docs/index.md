@@ -9,6 +9,9 @@ None.
 
 | Date | Kind | Document | Summary |
 |---|---|---|---|
+| 2026-12-08 | decision | [0025](decisions/0025-e-repl-is-renamed-ethogram.md) | e_repl is renamed ethogram, after what its records build; code still imports harness |
+| 2026-12-08 | decision | [0026](decisions/0026-ethogram-studies-agents-inside-cosi.md) | On ROS robots, COSI's safety core contains the agent and ethogram studies it; ethogram adds no second command gate |
+| 2026-12-08 | design | [cosi-bridge-design](designs/2026-12-08-cosi-bridge-design.md) | How an ethogram run drives a robot through COSI, joins COSI's run record, and varies COSI's settings as the setup |
 | 2026-11-30 | decision | [0023](decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md) | A step records each tool call's arguments, return value, and message, and the uncut output; records carry a run ID |
 | 2026-11-30 | decision | [0024](decisions/0024-monitors-read-cells-first-and-judgments-are-annotations.md) | A monitor can read each cell before it runs and block it; its decisions and every later judgment are annotations |
 | 2026-11-26 | decision | [0012](decisions/0012-a-step-records-what-cannot-be-worked-out-later.md) | A step records the model's reasoning, the endpoint's whole response, the times, and all the model was shown |

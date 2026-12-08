@@ -1,6 +1,6 @@
 # Agent Guidelines
 
-This repository is a project started from e_repl, a template for agents that act through one
+This repository is a project started from ethogram, a template for agents that act through one
 persistent Python REPL. `README.md` states the principles; `harness/README.md` describes the
 design and the API. The code conventions below follow
 [poorin-lite](https://github.com/jasgcode/poorin-lite).
@@ -106,7 +106,7 @@ uv run python -m harness.digest
   `None`; it never guesses.
 - `harness/` must not import from `src/` or `experiments/`; project code imports `harness`, never
   the other way.
-- `harness/DIGEST` identifies this copy of the harness. It equals e_repl's at some commit, or the
+- `harness/DIGEST` identifies this copy of the harness. It equals ethogram's at some commit, or the
   harness was changed here on purpose, and the commit that changes the digest says which.
 
 ## Project docs
