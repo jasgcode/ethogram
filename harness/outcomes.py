@@ -38,6 +38,8 @@ class Outcome(StrEnum):
     """Ctrl-C: on a robot, usually a person stopping a run that was going wrong."""
     CRASHED = "crashed"
     """An exception outside the model's code: the chat endpoint, the recorder, the harness."""
+    ENDED = "ended"
+    """An outside agent driving the REPL (``repl_server``) stopped without calling an ending."""
 
 
 @dataclass(frozen=True)

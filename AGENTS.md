@@ -34,7 +34,8 @@ uv run python -m harness.digest
 
 - The model has one action: run a cell. Add a capability as a Python object in the namespace.
   Never add a tool schema, a second action type, or a parser for model output beyond
-  `extract_code`.
+  `extract_code`. The one exception is `run_cell`, the cell as a tool call for an agent
+  whose loop is not ours (decision 0028).
 - A tool's signature and the first line of its docstring are what the model sees. Write that line
   for the model: what the call does, its units, its frame.
 - `AgentConfig.instructions` describes the world: what is in it, the units, the rules. Nothing in

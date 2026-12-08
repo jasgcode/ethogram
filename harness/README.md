@@ -13,7 +13,10 @@ imports it.
 | [`images.py`](images.py) | `ImageSettings`, `ObservedImage`, `encode_image`: pixels to the JPEG bytes the model sees |
 | [`repl.py`](repl.py) | `Repl`, `ReplConfig`, `Observation`, `ToolCall`, `describe_tools`, `public_methods` |
 | [`values.py`](values.py) | `encode_value`: a tool call's arguments and return value as JSON, with arrays kept apart as exact copies |
-| [`chat.py`](chat.py) | the `ChatModel` protocol, `Reply`, `OpenAIChat`, `ScriptedChat`, `llm_query_tool` |
+| [`chat.py`](chat.py) | the `ChatModel` protocol, `Reply`, `OpenAIChat`, `ResponsesChat`, `ScriptedChat`, `llm_query_tool` |
+| [`anthropic_chat.py`](anthropic_chat.py) | `AnthropicChat`: Claude through Anthropic's SDK |
+| [`codex_chat.py`](codex_chat.py) | `CodexExecChat`: OpenAI's Codex models through the Codex CLI's own sign-in |
+| [`repl_server.py`](repl_server.py) | `serve_repl`, `tool_description`: the REPL as one `run_cell` MCP tool for an outside agent |
 | [`records.py`](records.py) | `AgentPrompt`, `RunHeader` and its fingerprint, `Step`, `RunResult` |
 | [`provenance.py`](provenance.py) | the commit, uncommitted files, and command line behind a run; `utc_timestamp` |
 | [`runs.py`](runs.py) | run directories read back: `Run`, `read_runs`, `Standing`, `time_ledger`, `run_flags`, the rates |
@@ -105,6 +108,15 @@ Only `text` goes back into the context; the rest is for the record.
   endpoint's reasoning field becomes the reply's `reasoning`. Its recipe holds the model, base
   URL, `max_tokens`, and `temperature`, and never the key.
   `NIM_BASE_URL` is NVIDIA's endpoint.
+- `ResponsesChat(model, base_url, api_key, ...)` posts to `{base_url}/responses`, the only endpoint
+  OpenAI's Codex models serve. System messages become `instructions`, text and images become typed
+  input items, and nothing is stored at OpenAI (`store: false`). It retries as `OpenAIChat` does.
+  `OPENAI_BASE_URL` is OpenAI's API.
+- `AnthropicChat(client, model, ...)` in `anthropic_chat.py` sends Claude requests through a
+  constructed `anthropic.Anthropic` client, which does the retrying. System messages become the
+  system prompt and image data URLs become base64 image blocks. `effort` sets thinking depth, and
+  `fallbacks="default"` (the default) re-runs a declined request on a fallback model; a refusal by
+  the whole chain raises `ChatError`.
 - `ScriptedChat(replies)` returns the replies in order and keeps every prompt in `.prompts`.
 - `SlowedChat(chat, extra_seconds)` adds a fixed delay to every reply of another model and puts
   the delay in the recipe, to measure what latency costs a run.
