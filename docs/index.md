@@ -14,6 +14,8 @@ None.
 | 2026-12-08 | decision | [0027](decisions/0027-chat-models-beyond-chat-completions.md) | Three more ChatModel clients reach Codex and Claude; messages stay OpenAI chat dicts and each client converts them |
 | 2026-12-08 | decision | [0028](decisions/0028-an-outside-agent-can-drive-the-repl-through-run-cell.md) | harness.repl_server serves the REPL as one MCP tool, run_cell, so an agent with its own loop can be studied too |
 | 2026-12-08 | decision | [0029](decisions/0029-tach-enforces-import-boundaries-and-project-moves-to-the-root.md) | tach enforces harness <- project <- experiments from pytest, and limits project code to the documented harness API |
+| 2026-12-08 | decision | [0030](decisions/0030-hypothesis-and-crosshair-check-properties.md) | Hypothesis property tests guard the recipe and fingerprint; a crosshair profile runs them under a solver |
+| 2026-12-08 | decision | [0031](decisions/0031-equal-configs-share-a-fingerprint.md) | A recipe writes numbers by value, so time_limit=30 and 30.0 (or 0.0 and -0.0) share a fingerprint |
 | 2026-12-08 | design | [cosi-bridge-design](designs/2026-12-08-cosi-bridge-design.md) | How an ethogram run drives a robot through COSI, joins COSI's run record, and varies COSI's settings as the setup |
 | 2026-11-30 | decision | [0023](decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md) | A step records each tool call's arguments, return value, and message, and the uncut output; records carry a run ID |
 | 2026-11-30 | decision | [0024](decisions/0024-monitors-read-cells-first-and-judgments-are-annotations.md) | A monitor can read each cell before it runs and block it; its decisions and every later judgment are annotations |

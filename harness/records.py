@@ -4,8 +4,12 @@ These are plain values. ``harness.loop`` produces them and ``harness.trajectory`
 run ends and how the world judges it are in ``harness.outcomes``, which needs no agent stack.
 """
 
+import dataclasses
 import hashlib
+import inspect
 import json
+import types
+import typing
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +18,72 @@ from harness.outcomes import Outcome, SafetyVerdict, Verdict
 from harness.repl import Observation
 
 FINGERPRINT_LENGTH = 8
+
+
+def _declares_float(tp: Any) -> bool:
+    """Whether a value of declared type ``tp`` is a float: ``float``, or a union with ``float`` and no ``int``."""
+    if tp is float:
+        return True
+    if typing.get_origin(tp) in (typing.Union, types.UnionType):
+        arms = typing.get_args(tp)
+        return float in arms and int not in arms
+    return False
+
+
+def _element_type(tp: Any, index: int) -> Any:
+    """The declared type of item ``index`` of a sequence or mapping of declared type ``tp``."""
+    if typing.get_origin(tp) in (typing.Union, types.UnionType):
+        arms = [arm for arm in typing.get_args(tp) if arm is not type(None)]
+        tp = arms[0] if len(arms) == 1 else Any
+    args = typing.get_args(tp)
+    if not args:
+        return Any
+    if len(args) == 2 and args[1] is Ellipsis:
+        return args[0]
+    return args[index] if index < len(args) else Any
+
+
+def canonical_number(tp: Any, value: Any) -> Any:
+    """``value`` with each number in the one form its equal values share, read against declared type ``tp``.
+
+    An int where ``tp`` declares a float becomes a float (``30`` as ``30.0``), and ``-0.0`` becomes
+    ``0.0``. Bools, and ints where ``tp`` allows an int, are left as written.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float):
+        return value + 0.0
+    if isinstance(value, int) and _declares_float(tp):
+        return float(value)
+    if isinstance(value, list | tuple):
+        return [canonical_number(_element_type(tp, i), item) for i, item in enumerate(value)]
+    if isinstance(value, dict):
+        item_type = _element_type(tp, 1)
+        return {key: canonical_number(item_type, item) for key, item in value.items()}
+    return value
+
+
+def config_recipe(config: Any) -> dict[str, Any]:
+    """A config dataclass as its recipe: its fields by name, nested dataclasses as dicts, numbers canonical.
+
+    Equal configs give equal recipes, so they share a fingerprint however their numbers were written.
+    """
+    hints: dict[str, Any] = {}
+    for base in reversed(type(config).__mro__):
+        hints.update(inspect.get_annotations(base, eval_str=True))
+    recipe: dict[str, Any] = {}
+    for field in dataclasses.fields(config):
+        value = getattr(config, field.name)
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            recipe[field.name] = config_recipe(value)
+        else:
+            recipe[field.name] = canonical_number(hints.get(field.name, Any), value)
+    return recipe
+
+
+def canonical_json(value: Any) -> str:
+    """The text a fingerprint hashes: keys sorted, and ``-0.0`` written as ``0.0`` wherever it is."""
+    return json.dumps(canonical_number(Any, value), sort_keys=True)
 
 
 @dataclass(frozen=True)
@@ -55,7 +125,7 @@ class RunHeader:
         """
         prompts = [prompt.system_prompt for prompt in self.prompts]
         prompt = prompts[0] if len(prompts) == 1 else prompts
-        canonical = json.dumps({"recipe": self.recipe, "system_prompt": prompt}, sort_keys=True)
+        canonical = canonical_json({"recipe": self.recipe, "system_prompt": prompt})
         return hashlib.sha256(canonical.encode()).hexdigest()[:FINGERPRINT_LENGTH]
 
 

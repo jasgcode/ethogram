@@ -118,7 +118,7 @@ class OpenAIChat:
             "model": self.model,
             "base_url": self.base_url,
             "max_tokens": self.max_tokens,
-            "temperature": self.temperature,
+            "temperature": float(self.temperature),
             "reasoning_effort": self.reasoning_effort,
             "seed": self.seed,
         }
@@ -282,7 +282,7 @@ class SlowedChat:
     sleep: Callable[[float], None] = field(default=time.sleep, repr=False, compare=False)
 
     def recipe(self) -> dict[str, Any]:
-        return {**self.chat.recipe(), "extra_seconds": self.extra_seconds}
+        return {**self.chat.recipe(), "extra_seconds": float(self.extra_seconds)}
 
     def complete(self, messages: Sequence[Message]) -> Reply:
         self.sleep(self.extra_seconds)

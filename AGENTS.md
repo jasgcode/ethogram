@@ -11,6 +11,10 @@ design and the API. The code conventions below follow
 # Tests (CPU, no network, no API key)
 uv run pytest
 
+# Property tests under CrossHair's solver (slow; run after changing how harness/records.py
+# builds a recipe or a fingerprint)
+uv run pytest --hypothesis-profile=crosshair --timeout=0 tests/test_fingerprint_properties.py
+
 # Lint and format
 uv run ruff check --fix . && uv run ruff format .
 

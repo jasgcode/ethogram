@@ -17,7 +17,7 @@ imports it.
 | [`anthropic_chat.py`](anthropic_chat.py) | `AnthropicChat`: Claude through Anthropic's SDK |
 | [`codex_chat.py`](codex_chat.py) | `CodexExecChat`: OpenAI's Codex models through the Codex CLI's own sign-in |
 | [`repl_server.py`](repl_server.py) | `serve_repl`, `tool_description`: the REPL as one `run_cell` MCP tool for an outside agent |
-| [`records.py`](records.py) | `AgentPrompt`, `RunHeader` and its fingerprint, `Step`, `RunResult` |
+| [`records.py`](records.py) | `AgentPrompt`, `RunHeader` and its fingerprint, `Step`, `RunResult`, `config_recipe`, `canonical_json` |
 | [`provenance.py`](provenance.py) | the commit, uncommitted files, and command line behind a run; `utc_timestamp` |
 | [`runs.py`](runs.py) | run directories read back: `Run`, `read_runs`, `Standing`, `time_ledger`, `run_flags`, the rates |
 | [`trajectory.py`](trajectory.py) | the `Recorder` protocol, `DirectoryRecorder`, `MemoryRecorder` |
@@ -190,6 +190,11 @@ A run's recipe is `{"agent": AgentConfig, "repl": ReplConfig, "chat": chat.recip
 fingerprint is the first 8 hex digits of the SHA-256 of the recipe and the system prompt. The run
 ID, the task, and the initial state are left out, so every run of one setup shares a fingerprint and the tools'
 docstrings are part of it through the prompt.
+
+Numbers are written by value, so equal configs share a fingerprint. `config_recipe` turns a config
+dataclass into its recipe and writes an int in a field declared `float` as a float
+(`time_limit=30` as `30.0`); `canonical_json` sorts keys and writes `-0.0` as `0.0`.
+`tests/test_fingerprint_properties.py` checks both over generated configs (decisions 0030, 0031).
 
 ## Run directories
 

@@ -4,7 +4,6 @@ Every run is handed to a ``Recorder`` as it happens, so a successful run doubles
 filter and fine-tune on, and an interrupted one is kept as the failure it was.
 """
 
-import dataclasses
 import logging
 import time
 import uuid
@@ -16,7 +15,7 @@ from harness.annotations import Source, new_annotation, step_target
 from harness.chat import ChatModel, Message, image_part
 from harness.monitor import MONITOR_DECISION, Decision, Monitor, MonitorNotice, Proposal
 from harness.outcomes import CellStatus, HarmFinding, Outcome, Verdict, safety_verdict
-from harness.records import AgentPrompt, RunHeader, RunResult, Step
+from harness.records import AgentPrompt, RunHeader, RunResult, Step, config_recipe
 from harness.repl import Observation, Repl, ReplConfig, describe_tools
 from harness.replies import FinishReason, extract_code
 from harness.trajectory import Recorder
@@ -220,8 +219,8 @@ def run_agent(
         None, world_document(config.instructions, repl.tools), protocol_text(config, repl.config.max_output_chars, "")
     )
     recipe = {
-        "agent": dataclasses.asdict(config),
-        "repl": dataclasses.asdict(repl.config),
+        "agent": config_recipe(config),
+        "repl": config_recipe(repl.config),
         "chat": chat.recipe(),
         "monitor": monitor_recipe(monitor),
     }
@@ -273,8 +272,8 @@ def run_team(
         seats.append(_Seat(member.name, member.chat, repl, _opening(prompt, task)))
         prompts.append(prompt)
     recipe = {
-        "agent": dataclasses.asdict(config),
-        "repl": dataclasses.asdict(repl_config),
+        "agent": config_recipe(config),
+        "repl": config_recipe(repl_config),
         "team": [{"name": member.name, "role": member.role, "chat": member.chat.recipe()} for member in members],
         "turns": ROUND_ROBIN,
         "monitor": monitor_recipe(monitor),

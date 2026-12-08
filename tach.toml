@@ -28,7 +28,7 @@ expose = [
     "anthropic_chat\\.AnthropicChat",
     "codex_chat\\.CodexExecChat",
     "repl_server\\.(serve_repl|tool_description)",
-    "records\\.(AgentPrompt|RunHeader|Step|RunResult)",
+    "records\\.(AgentPrompt|RunHeader|Step|RunResult|config_recipe|canonical_json)",
     "provenance\\.(Provenance|provenance|utc_timestamp)",
     "runs\\.[A-Za-z]\\w*",
     "trajectory\\.(Recorder|DirectoryRecorder|MemoryRecorder)",
