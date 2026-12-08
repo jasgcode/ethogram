@@ -23,8 +23,7 @@ from harness.trajectory import Recorder
 
 logger = logging.getLogger(__name__)
 
-PROTOCOL = """You act through a persistent Python REPL. Each turn, write one or two sentences of
-reasoning, then exactly one code block:
+PROTOCOL = """You act through a persistent Python REPL. Each turn, write exactly one code block:
 ```repl
 # your code
 ```
