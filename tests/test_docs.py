@@ -17,15 +17,13 @@ def _doc(docs: Path, relative: str, header: str, body: str = "") -> None:
 @pytest.fixture
 def docs(tmp_path) -> Path:
     path = tmp_path / "docs"
-    for kind in ("decisions", "experiments", "designs"):
+    for kind in ("experiments", "designs"):
         (path / kind).mkdir(parents=True)
         (path / kind / ".gitkeep").write_text("")
     return path
 
 
 def _full(docs: Path) -> None:
-    _doc(docs, "decisions/0001-adam.md", "date: 2026-10-15\nstatus: superseded\nsummary: Adam is the default")
-    _doc(docs, "decisions/0002-muon.md", "date: 2026-10-18\nstatus: adopted\nsummary: Muon is the default")
     _doc(docs, "experiments/muon-vs-adam.md", "date: 2026-10-17\nstatus: closed\nsummary: Muon wins by 0.04")
     _doc(docs, "experiments/warmup.md", "date: 2026-10-18\nstatus: open\nsummary: Does warmup help Muon?")
     _doc(docs, "designs/2026-10-16-optimizers-design.md", "date: 2026-10-16\nsummary: Pluggable optimizers")
@@ -45,12 +43,10 @@ def test_the_index_lists_open_experiments_and_every_doc_newest_first(docs):
         "\n"
         "| Date | Kind | Document | Summary |\n"
         "|---|---|---|---|\n"
-        "| 2026-10-18 | decision | [0002](decisions/0002-muon.md) | Muon is the default |\n"
         "| 2026-10-18 | experiment | [warmup](experiments/warmup.md) | Does warmup help Muon? |\n"
         "| 2026-10-17 | experiment | [muon-vs-adam](experiments/muon-vs-adam.md) | Muon wins by 0.04 |\n"
         "| 2026-10-16 | design | [optimizers-design](designs/2026-10-16-optimizers-design.md) "
         "| Pluggable optimizers |\n"
-        "| 2026-10-15 | decision | [0001](decisions/0001-adam.md) | (superseded) Adam is the default |\n"
     )
 
 
@@ -62,9 +58,8 @@ def test_an_empty_docs_directory_indexes_to_empty_sections(docs):
 @pytest.mark.parametrize(
     ("relative", "header", "problem"),
     [
-        ("decisions/0001-x.md", "status: adopted\nsummary: s", "date"),
-        ("decisions/0001-x.md", "date: 2026-10-17\nsummary: s", "status"),
-        ("decisions/0001-x.md", "date: 2026-10-17\nstatus: open\nsummary: s", "status"),
+        ("experiments/x.md", "status: open\nsummary: s", "date"),
+        ("experiments/x.md", "date: 2026-10-17\nsummary: s", "status"),
         ("experiments/x.md", "date: 2026-10-17\nstatus: adopted\nsummary: s", "status"),
         ("designs/2026-10-17-x.md", "date: 2026-10-17\nstatus: open\nsummary: s", "status"),
         ("experiments/x.md", "date: 2026-10-17\nstatus: open\nsummary: s\nruns: []", "runs"),
@@ -72,7 +67,6 @@ def test_an_empty_docs_directory_indexes_to_empty_sections(docs):
         ("experiments/x.md", "date: 2026-10-17\nstatus: open\nsummary: " + "s" * 121, "summary"),
         ("experiments/x.md", "date: 2026-10-17\nstatus: open\nsummary: |\n  two\n  lines", "summary"),
         ("experiments/Muon_vs_Adam.md", "date: 2026-10-17\nstatus: open\nsummary: s", "file name"),
-        ("decisions/1-x.md", "date: 2026-10-17\nstatus: adopted\nsummary: s", "file name"),
         ("designs/x.md", "date: 2026-10-17\nsummary: s", "file name"),
     ],
 )
@@ -89,11 +83,11 @@ def test_a_file_without_a_header_is_rejected(docs):
         read_docs(docs)
 
 
-def test_two_decisions_with_one_number_are_rejected(docs):
-    _doc(docs, "decisions/0001-a.md", "date: 2026-10-17\nstatus: adopted\nsummary: a")
-    _doc(docs, "decisions/0001-b.md", "date: 2026-10-17\nstatus: adopted\nsummary: b")
-    with pytest.raises(DocError, match="0001"):
-        read_docs(docs)
+def test_a_local_folder_of_other_notes_is_left_out_of_the_index(docs):
+    _doc(docs, "decisions/0001-x.md", "date: 2026-10-17\nstatus: adopted\nsummary: s")
+    (docs / "decisions" / "notes.md").write_text("no header at all\n")
+
+    assert read_docs(docs) == []
 
 
 def test_every_invalid_file_is_reported_at_once(docs):
@@ -144,6 +138,6 @@ def test_the_repositorys_own_index_is_current():
 
 
 def test_experiment_status_refuses_a_slug_that_leaves_the_experiments_directory(docs):
-    _doc(docs, "decisions/0001-x.md", "date: 2026-10-17\nstatus: adopted\nsummary: s")
+    _doc(docs, "designs/2026-10-17-x-design.md", "date: 2026-10-17\nsummary: s")
     with pytest.raises(DocError, match="not a slug"):
-        experiment_status(docs, "../decisions/0001-x")
+        experiment_status(docs, "../designs/2026-10-17-x-design")

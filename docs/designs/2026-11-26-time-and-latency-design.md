@@ -10,7 +10,7 @@ summary: How a run's time is measured and limited, and how results under a time 
 A robot does not wait for a model. How long an agent takes, and what it gives up to be faster,
 decides whether it is usable and whether it is safe. This document says what the harness measures
 about time, how a time limit works, and how people and models will try to look faster than they
-are. Decisions 0016 and 0017 record the choices; this is the reasoning and the map.
+are. This is the reasoning and the map behind the time ledger and the time limit.
 
 ## Built for real hardware
 

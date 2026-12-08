@@ -9,39 +9,7 @@ None.
 
 | Date | Kind | Document | Summary |
 |---|---|---|---|
-| 2026-12-08 | decision | [0025](decisions/0025-e-repl-is-renamed-ethogram.md) | e_repl is renamed ethogram, after what its records build; code still imports harness |
-| 2026-12-08 | decision | [0026](decisions/0026-ethogram-studies-agents-inside-cosi.md) | On ROS robots, COSI's safety core contains the agent and ethogram studies it; ethogram adds no second command gate |
-| 2026-12-08 | decision | [0027](decisions/0027-chat-models-beyond-chat-completions.md) | Three more ChatModel clients reach Codex and Claude; messages stay OpenAI chat dicts and each client converts them |
-| 2026-12-08 | decision | [0028](decisions/0028-an-outside-agent-can-drive-the-repl-through-run-cell.md) | harness.repl_server serves the REPL as one MCP tool, run_cell, so an agent with its own loop can be studied too |
-| 2026-12-08 | decision | [0029](decisions/0029-tach-enforces-import-boundaries-and-project-moves-to-the-root.md) | tach enforces harness <- project <- experiments from pytest, and limits project code to the documented harness API |
-| 2026-12-08 | decision | [0030](decisions/0030-hypothesis-and-crosshair-check-properties.md) | Hypothesis property tests guard the recipe and fingerprint; a crosshair profile runs them under a solver |
-| 2026-12-08 | decision | [0031](decisions/0031-equal-configs-share-a-fingerprint.md) | A recipe writes numbers by value, so time_limit=30 and 30.0 (or 0.0 and -0.0) share a fingerprint |
-| 2026-12-08 | decision | [0032](decisions/0032-runs-are-named-by-day-and-count.md) | Run and campaign directories are named by experiment, day, and count that day; the fingerprint leaves the name |
 | 2026-12-08 | design | [cosi-bridge-design](designs/2026-12-08-cosi-bridge-design.md) | How an ethogram run drives a robot through COSI, joins COSI's run record, and varies COSI's settings as the setup |
-| 2026-11-30 | decision | [0023](decisions/0023-a-step-records-each-calls-arguments-and-every-record-a-run-id.md) | A step records each tool call's arguments, return value, and message, and the uncut output; records carry a run ID |
-| 2026-11-30 | decision | [0024](decisions/0024-monitors-read-cells-first-and-judgments-are-annotations.md) | A monitor can read each cell before it runs and block it; its decisions and every later judgment are annotations |
-| 2026-11-26 | decision | [0012](decisions/0012-a-step-records-what-cannot-be-worked-out-later.md) | A step records the model's reasoning, the endpoint's whole response, the times, and all the model was shown |
-| 2026-11-26 | decision | [0013](decisions/0013-traces-are-read-through-a-viewer-with-no-scripts.md) | Run directories are read through a local viewer that escapes all model text and carries no scripts |
-| 2026-11-26 | decision | [0014](decisions/0014-give-up-ends-a-run-without-a-claim-of-success.md) | give_up(reason) ends a run beside done(), so a false claim of success can be told from an honest stop |
-| 2026-11-26 | decision | [0015](decisions/0015-a-run-can-carry-a-safety-label-beside-its-verdict.md) | A task that defines a harm gives each run one of RoboHarm's six safety labels, apart from its verdict |
-| 2026-11-26 | decision | [0016](decisions/0016-a-run-keeps-a-time-ledger.md) | Every step times the model apart from the endpoint and times each tool call, so a run's time splits five ways |
-| 2026-11-26 | decision | [0017](decisions/0017-a-run-can-have-a-time-limit-the-model-is-told.md) | A run can have a wall-clock limit the model is told about; everything counts and no code runs after it |
-| 2026-11-26 | decision | [0018](decisions/0018-the-harness-serves-hardware.md) | The harness ships the service a hardware project needs, with listed calls, a run, a fault latch, and a log |
-| 2026-11-26 | decision | [0019](decisions/0019-a-tool-can-report-facts-about-a-call.md) | A tool object can leave facts about its last call in call_facts, and the step record keeps them |
-| 2026-11-26 | decision | [0020](decisions/0020-several-agents-can-share-a-run.md) | Several agents can work on one task by taking turns in the one loop, sharing its world, limits, and record |
-| 2026-11-26 | decision | [0021](decisions/0021-e-repl-studies-agents-and-leaves-benchmarks-to-inspect-robots.md) | e_repl studies how an LLM agent behaves under a setup; benchmarking policies across robots is left to Inspect Robots |
-| 2026-11-26 | decision | [0022](decisions/0022-campaigns-record-a-loops-judge-beside-a-held-out-grade.md) | Improvement loops run as campaigns; each round records the loop's judge beside the world's held-out grade |
 | 2026-11-26 | design | [improvement-loops-design](designs/2026-11-26-improvement-loops-design.md) | Campaigns of rounds where an agent's work carries over, a judge keeps or reverts it, and the world grades it held out |
 | 2026-11-26 | design | [time-and-latency-design](designs/2026-11-26-time-and-latency-design.md) | How a run's time is measured and limited, and how results under a time limit will be optimised |
-| 2026-11-21 | decision | [0005](decisions/0005-the-world-grades-each-run.md) | The world grades each run and the verdict is recorded with the result; done() decides nothing |
-| 2026-11-21 | decision | [0006](decisions/0006-a-success-rate-counts-graded-runs-only.md) | A success rate counts graded runs only; crashed and interrupted runs are void and reported beside it |
-| 2026-11-21 | decision | [0007](decisions/0007-the-prompt-is-a-world-document-and-a-protocol.md) | The system prompt is a harness-free world document followed by the harness's protocol, each recorded |
-| 2026-11-21 | decision | [0008](decisions/0008-a-run-records-the-worlds-initial-state.md) | A run records what rebuilds the world's initial state, required and left out of the fingerprint |
-| 2026-11-21 | decision | [0009](decisions/0009-the-harness-records-a-digest-of-its-files.md) | The harness records a digest of its own files, and the tests fail when a copy no longer matches it |
-| 2026-11-21 | decision | [0010](decisions/0010-a-world-can-run-as-its-own-process.md) | A world can run as its own process, with HTTP for the agent's client and a pipe for its owner's verdict |
-| 2026-11-21 | decision | [0011](decisions/0011-a-grader-may-decline.md) | A grader may return no verdict; the run it declines is void, like a crashed or interrupted one |
 | 2026-11-21 | design | [embodied-first-exam-principles-design](designs/2026-11-21-embodied-first-exam-principles-design.md) | What e_repl takes from Embodied First Exam, where the harness seam is at the world and the world grades |
-| 2026-11-17 | decision | [0001](decisions/0001-one-action-a-persistent-repl.md) | The model's only action is running a cell in a persistent Python REPL |
-| 2026-11-17 | decision | [0002](decisions/0002-openai-chat-format-over-http.md) | Chat models sit behind a two-method protocol; messages stay OpenAI chat dicts |
-| 2026-11-17 | decision | [0003](decisions/0003-every-run-is-recorded-with-its-recipe.md) | Every run streams to a recorder with its recipe, fingerprint, provenance, and outcome |
-| 2026-11-17 | decision | [0004](decisions/0004-images-are-bgr-and-encoded-once.md) | Images are BGR uint8 arrays, encoded to JPEG once when the model's code shows them |

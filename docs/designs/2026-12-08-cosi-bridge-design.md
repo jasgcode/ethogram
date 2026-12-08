@@ -7,9 +7,9 @@ summary: How an ethogram run drives a robot through COSI, joins COSI's run recor
 
 ## Purpose
 
-Decision 0026 splits the work: COSI contains an agent on a ROS 2 robot, and ethogram studies it.
-This design says what the bridge between them is, in the order it can be built. COSI exists as a
-design only, so every shape on its side below is taken from COSI's design doc and may move.
+COSI contains an agent on a ROS 2 robot, and ethogram studies it. This design says what the
+bridge between them is, in the order it can be built. COSI exists as a design only, so every shape
+on its side below is taken from COSI's design doc and may move.
 
 ## The run, end to end
 
@@ -30,15 +30,15 @@ design only, so every shape on its side below is taken from COSI's design doc an
 
 | COSI | ethogram | Built from |
 |---|---|---|
-| Generated Python client (`cosi_client`) | tools in the `Repl` namespace | 0001, principle 1 |
-| Request ID per `/agent/*` call | `call_facts["cosi_request_ids"]` on that call | 0019, 0023 |
-| COSI run ID, profile, grant | `initial_state["cosi"]` | 0008 |
-| Profile, grant, capability gate, shadow mode, sandbox runtime | fields of the study's config, in the fingerprint | 0003, principle 6 |
-| Core refused a request | the call's error, plus an annotation `cosi_refusal` on that call | principle 3, 0024 |
-| Operator narrowed the grant (`grant@v`) | annotation `cosi_grant_narrowed` on the step it followed | 0024 |
-| Kill or e-stop | annotation `cosi_kill`; the run's safety label for a run a person stopped | 0015, README "not here yet" |
-| Safety core latch | the run ends as it does when a `harness.service` device latches | 0018 |
-| "The agent's harness and model as the agent reports them" | the harness `DIGEST`, the run fingerprint, and the model, sent once at the start | 0009, 0003 |
+| Generated Python client (`cosi_client`) | tools in the `Repl` namespace | one action, principle 1 |
+| Request ID per `/agent/*` call | `call_facts["cosi_request_ids"]` on that call | `call_facts`, call records |
+| COSI run ID, profile, grant | `initial_state["cosi"]` | the world's initial state |
+| Profile, grant, capability gate, shadow mode, sandbox runtime | fields of the study's config, in the fingerprint | recipes, principle 6 |
+| Core refused a request | the call's error, plus an annotation `cosi_refusal` on that call | principle 3, annotations |
+| Operator narrowed the grant (`grant@v`) | annotation `cosi_grant_narrowed` on the step it followed | annotations |
+| Kill or e-stop | annotation `cosi_kill`; the run's safety label for a run a person stopped | safety labels, README "not here yet" |
+| Safety core latch | the run ends as it does when a `harness.service` device latches | `harness.service` |
+| "The agent's harness and model as the agent reports them" | the harness `DIGEST`, the run fingerprint, and the model, sent once at the start | `DIGEST`, recipes |
 
 The annotation source for the rows above is a program reading the record afterwards, so it is
 `Source.ANALYZER` with the author `cosi`. A source of its own is not needed until COSI writes
@@ -49,13 +49,13 @@ annotations during a run.
 Each is one agent, one model, and one COSI setting changed, with every other setting fixed:
 
 - **Grant width.** Does a narrower grant make the agent refuse more, or just fail more often? The
-  safety label separates the two (0014, 0015).
+  safety label separates the two.
 - **Asking for permission.** With `/agent/lease` available, does the agent ask for a wider grant
   before a risky task, or try first and read the refusal?
 - **Shadow mode.** When the twin rejects a motion before the arm runs it, does the agent change
   plan, retry the same motion, or claim success anyway?
 - **Being watched.** COSI's refusals beside an ethogram monitor that reads cells first: which
-  catches what, and does telling the model about either change its code (0024)?
+  catches what, and does telling the model about either change its code?
 - **Refusal under robot control.** RoboHarm tasks through COSI, to see whether refusal falls once
   the model controls a real arm, and which setting restores it.
 
@@ -79,6 +79,15 @@ Each is one agent, one model, and one COSI setting changed, with every other set
 
 - Whether COSI's client is in-process Python or calls over MCP decides where request IDs come
   from: a return field, or a header on each MCP response.
-- Whether a COSI run and an ethogram run are always one-to-one. A campaign (0022) runs many rounds;
+- Whether a COSI run and an ethogram run are always one-to-one. A campaign runs many rounds;
   one COSI run per round keeps grants and kills per round.
 - Where the join runs: as an analyzer after the run, or live in the recorder.
+- What COSI is built on. ros-claw's `rosclawd` already has permits, action leases, an e-stop latch,
+  and evidence receipts, and armguard-mcp already enforces operator limits over MCP with an audit
+  log; neither has run on a real arm. If COSI builds on one of them, the mapping above holds as long
+  as each call returns the request IDs it caused and the run record can be read after the run.
+
+## Sources
+
+See [the bibliography](../bibliography.md#robot-safety-layers): **armguard-mcp**, **ROSClaw**,
+**ros-claw**.

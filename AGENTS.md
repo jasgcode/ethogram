@@ -39,7 +39,7 @@ uv run python -m harness.digest
 - The model has one action: run a cell. Add a capability as a Python object in the namespace.
   Never add a tool schema, a second action type, or a parser for model output beyond
   `extract_code`. The one exception is `run_cell`, the cell as a tool call for an agent
-  whose loop is not ours (decision 0028).
+  whose loop is not ours.
 - A tool's signature and the first line of its docstring are what the model sees. Write that line
   for the model: what the call does, its units, its frame.
 - `AgentConfig.instructions` describes the world: what is in it, the units, the rules. Nothing in
@@ -77,7 +77,7 @@ uv run python -m harness.digest
   never let an annotation decide a run's success: that is the grader's `Verdict`.
 - A monitor's decision is kept before its cell runs, and a cell it blocks never runs.
 - A change to what a run directory holds bumps `SCHEMA_VERSION` in `harness/runs.py`, adds the old
-  version to `READABLE_SCHEMA_VERSIONS`, comes with a decision, and has a test that reads a run in
+  version to `READABLE_SCHEMA_VERSIONS`, says why in its PR, and has a test that reads a run in
   the previous format.
 - A record keeps everything the model wrote, thought, and was shown. Never drop or shorten text
   before it is recorded; shorten it for the model, and record what was sent and what came back.
@@ -118,13 +118,14 @@ uv run python -m harness.digest
 
 ## Project docs
 
-`docs/` holds the project's decisions, experiments, and designs; `docs/README.md` has the full
+`docs/` holds the project's experiments and designs; `docs/README.md` has the full
 rules and a template for each kind.
 
 - Read `docs/index.md` at the start of a task. Open only the files it points to.
-- Add a decision (`docs/decisions/NNNN-<slug>.md`) when a change chooses between options, in the
-  same commit as the change. Never rewrite a past decision; supersede it with a new one. Ask the
-  owner for its `Why` rather than writing one yourself.
+- When a change chooses between options, explain the choice in its pull request description, or
+  in an issue when it is settled before the code: what was chosen, the reason, the options that
+  lost, and what reversing it would cost. Ask the owner for the reason rather than writing one
+  yourself. Decision files are not kept in the repository.
 - Work on an experiment through its file. Open `docs/experiments/<slug>.md` before its first run,
   launch with `--experiment <slug>`, append dated entries to its `Log` as results arrive, and close
   it with a `Conclusion` that cites runs by directory name. A dead end closes too, saying why.
@@ -174,7 +175,7 @@ rules and a template for each kind.
 - Avoid `X | str` unions that require `isinstance` checks — pick one input type.
 - Replace compound booleans encoding state with an enum.
 - Chat messages are the exception: they stay OpenAI chat dicts, because they are sent and logged
-  verbatim (decision 0002).
+  verbatim.
 
 ## Configuration
 

@@ -71,8 +71,8 @@ into a training signal and is there to measure exactly that.
 | Body | Production flywheel | no | A fleet |
 
 The rows marked no belong to training frameworks. e_repl can host the agent half of some of
-them later (an agent writing reward code that a small optimizer then uses), and that would be a
-new decision.
+them later (an agent writing reward code that a small optimizer then uses), and that would be
+its own change.
 
 ## What is built now
 

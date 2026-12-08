@@ -194,7 +194,7 @@ docstrings are part of it through the prompt.
 Numbers are written by value, so equal configs share a fingerprint. `config_recipe` turns a config
 dataclass into its recipe and writes an int in a field declared `float` as a float
 (`time_limit=30` as `30.0`); `canonical_json` sorts keys and writes `-0.0` as `0.0`.
-`tests/test_fingerprint_properties.py` checks both over generated configs (decisions 0030, 0031).
+`tests/test_fingerprint_properties.py` checks both over generated configs.
 
 ## Run directories
 
@@ -203,7 +203,7 @@ count that day, with the experiment's slug in front when the run has one: `2026-
 `2026-12-08-2`; `toy-lr-2026-12-08` for a run of `toy-lr`. `runs.claim_dir` creates it, and
 creating it is the claim, so two recorders starting at once get different names. Runs are listed
 newest first by the start time in `run.json`, and the fingerprint is read from there, never from
-the name (decision 0032).
+the name.
 
 | File | Holds |
 |---|---|
@@ -217,7 +217,7 @@ the name (decision 0032).
 A call in `calls` has an `id` (`<step>.<number>`, numbered from 1, which names it within the run),
 `name`, `at`, `seconds`, `args`, `kwargs`, `returned`, `raised`, `message`, and `facts`.
 
-Every record carries `run_id`, a UUID, and `schema_version`, now 3 (decisions 0023 and 0024).
+Every record carries `run_id`, a UUID, and `schema_version`, now 3.
 `harness.runs` reads versions 1 to 3, taking a run with no version for 1, and refuses any other
 with `UnknownSchemaVersion`. Steps are appended as they finish. `MemoryRecorder` keeps the same records
 in lists.

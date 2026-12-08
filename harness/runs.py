@@ -28,8 +28,8 @@ CALL_ARRAYS_FILE = r"step\d+_calls\.npz"
 """The names ``call_arrays_filename`` gives."""
 SCHEMA_VERSION = 3
 """The format ``harness.trajectory`` writes. Version 2 added the run ID, the uncut output, and each
-call's arguments, return value, and message (decision 0023). Version 3 added ``annotations.jsonl``,
-the ``blocked`` cell status, the monitor's seconds, and the monitor in the recipe (decision 0024)."""
+call's arguments, return value, and message. Version 3 added ``annotations.jsonl``,
+the ``blocked`` cell status, the monitor's seconds, and the monitor in the recipe."""
 READABLE_SCHEMA_VERSIONS = (1, 2, 3)
 UNVERSIONED = 1
 """Runs written before records carried a version."""

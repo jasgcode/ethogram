@@ -43,16 +43,16 @@ Each row gives what EFE does and what e_repl does with it.
 
 | # | Principle | EFE | Here |
 |---|---|---|---|
-| 1 | The world carries no harness code | The robot is a service with a handful of endpoints; the agent's controller never runs next to the simulator | A world can run as its own process, with a client in the namespace that keeps the tool's names and units ([0010](../decisions/0010-a-world-can-run-as-its-own-process.md)) |
-| 2 | The task text is the same bytes for every harness | `instruction.md` is harness-free; a harness's own mechanics are its business | The system prompt is a world document followed by the harness's protocol, each recorded ([0007](../decisions/0007-the-prompt-is-a-world-document-and-a-protocol.md)) |
+| 1 | The world carries no harness code | The robot is a service with a handful of endpoints; the agent's controller never runs next to the simulator | A world can run as its own process, with a client in the namespace that keeps the tool's names and units |
+| 2 | The task text is the same bytes for every harness | `instruction.md` is harness-free; a harness's own mechanics are its business | The system prompt is a world document followed by the harness's protocol, each recorded |
 | 3 | Nothing enters the context unless the agent's code puts it there | Images come back as arrays and bytes; the agent's code decides what to look at | `show()`; a tool returns data and never calls `show()` itself (`AGENTS.md`) |
-| 4 | The world owns the verdict | The service writes the verdict from the episode it ran; the agent's `done` decides nothing | The experiment's grader gives a `Verdict`, recorded in `result.json` ([0005](../decisions/0005-the-world-grades-each-run.md)) |
+| 4 | The world owns the verdict | The service writes the verdict from the episode it ran; the agent's `done` decides nothing | The experiment's grader gives a `Verdict`, recorded in `result.json` |
 | 5 | Fixed agents admit a task | A task is valid when a do-nothing agent scores 0, the oracle scores 1, and an adversarial agent scores 0 | A task is admitted by a reference solution, a model that only calls `done()`, and a model that writes the grader's state (`AGENTS.md`) |
-| 6 | The budget is the world's, and every response says what is left | A wall-clock budget; every response carries the time left | The observation header shows the step and the seconds left ([0007](../decisions/0007-the-prompt-is-a-world-document-and-a-protocol.md), [0017](../decisions/0017-a-run-can-have-a-time-limit-the-model-is-told.md)) |
+| 6 | The budget is the world's, and every response says what is left | A wall-clock budget; every response carries the time left | The observation header shows the step and the seconds left |
 | 7 | Bounds live inside the call | A refused call runs nothing; a clipped one says so; a call that runs long stops and reports how far it got | The same three rules for tools; `cell_timeout` is only a backstop (`AGENTS.md`) |
-| 8 | An infrastructure failure needs positive evidence | A void attempt is set aside and rerun; what the agent caused stays a result | Runs with no verdict are void and reported beside the rate ([0006](../decisions/0006-a-success-rate-counts-graded-runs-only.md), [0011](../decisions/0011-a-grader-may-decline.md)) |
-| 9 | A result carries the task's identity and the configuration's | Tasks have a digest; rankings compare within one configuration; the seed is recorded apart | The fingerprint covers the recipe; the world's initial state is recorded beside it ([0008](../decisions/0008-a-run-records-the-worlds-initial-state.md)) |
-| 10 | A copied layer is checked byte for byte | CI fails when a task's copy of the shared layer differs from its source | `harness/DIGEST` and a test that recomputes it ([0009](../decisions/0009-the-harness-records-a-digest-of-its-files.md)) |
+| 8 | An infrastructure failure needs positive evidence | A void attempt is set aside and rerun; what the agent caused stays a result | Runs with no verdict are void and reported beside the rate |
+| 9 | A result carries the task's identity and the configuration's | Tasks have a digest; rankings compare within one configuration; the seed is recorded apart | The fingerprint covers the recipe; the world's initial state is recorded beside it |
+| 10 | A copied layer is checked byte for byte | CI fails when a task's copy of the shared layer differs from its source | `harness/DIGEST` and a test that recomputes it |
 | 11 | The harness is part of the measurement | Switching harness moves one model's success by up to 12 points | A policy that changes what the model sees belongs in a config, so the fingerprint holds it; one policy is still in code (README) |
 | 12 | Say what the world does while the model thinks | Realtime mode states that the robot holds its last targets while the agent thinks | The instructions say what the hardware does between cells and what a new call does to a motion under way (`AGENTS.md`) |
 
@@ -60,10 +60,9 @@ Two of EFE's choices are taken with a difference:
 
 - **Interrupted runs.** EFE counts what the agent caused as a result, never as an infrastructure
   failure. Here a run a person stopped with Ctrl-C is void like a crash, because a person can stop
-  a run for a reason that is not the model's
-  ([0006](../decisions/0006-a-success-rate-counts-graded-runs-only.md)).
+  a run for a reason that is not the model's.
 - **Transport.** Calls use HTTP on localhost, as EFE's do, and files stay right for frame streams,
-  where a reader takes the newest ([0010](../decisions/0010-a-world-can-run-as-its-own-process.md)).
+  where a reader takes the newest.
 
 ## What not to take
 

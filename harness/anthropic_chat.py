@@ -1,6 +1,6 @@
 """Claude through Anthropic's SDK, behind the harness's `ChatModel` protocol.
 
-Messages arrive in the OpenAI chat format (decision 0002) and are converted here, once per call:
+Messages arrive in the OpenAI chat format and are converted here, once per call:
 system messages become the system prompt, and ``image_url`` parts holding data URLs become base64
 image blocks. The reply is the response's text blocks joined, with any thinking blocks as its
 reasoning and the response body kept for the record; a refusal raises `ChatError`.

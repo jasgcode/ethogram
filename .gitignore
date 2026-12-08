@@ -17,3 +17,6 @@ campaigns/
 
 # Working notes kept out of the public docs
 internal/
+
+# Decision notes are kept locally; choices are explained in PRs and issues.
+docs/decisions/
