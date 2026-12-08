@@ -5,6 +5,7 @@ description = "A template for agents that act through one persistent Python REPL
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.12",
     "click>=8.3.1",
     "numpy>=2.0",
     "pillow>=11.0",

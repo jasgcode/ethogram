@@ -1,4 +1,7 @@
-"""Chat models: the ``ChatModel`` protocol, an OpenAI-compatible HTTP client, and a scripted fake.
+"""Chat models: the ``ChatModel`` protocol, OpenAI-style HTTP clients, and a scripted fake.
+
+`OpenAIChat` speaks ``/chat/completions`` (NIM, vLLM, OpenRouter, ...); `ResponsesChat` speaks
+OpenAI's ``/responses`` (Codex models). Claude is in `harness.anthropic_chat`.
 
 Messages stay in the OpenAI chat format (a list of ``{"role", "content"}`` dicts) because they are
 sent and logged verbatim; converting them would add a layer that every provider undoes.
@@ -21,6 +24,8 @@ type Message = dict[str, Any]
 
 NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
 """NVIDIA's hosted NIM endpoints: OpenAI-compatible, with a rate-limited free tier."""
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+"""OpenAI's own API, for `ResponsesChat`."""
 
 _THINK_BLOCK = re.compile(r"<think>(.*?)</think>\s*", re.DOTALL)
 _THINK_OPEN = "<think>"
@@ -98,7 +103,12 @@ class OpenAIChat:
     base_url: str
     api_key: str = field(repr=False)
     max_tokens: int = 2048
+    """Covers the reasoning tokens too on a reasoning model, so it needs room for both."""
     temperature: float = 0.2
+    reasoning_effort: str | None = None
+    """How hard a reasoning model thinks, e.g. "low"; sent only when set."""
+    seed: int | None = None
+    """Sampling seed, for endpoints that honour one; sent only when set."""
     retries: int = 6
     timeout: float = 300.0
     session: requests.Session = field(default_factory=requests.Session, repr=False, compare=False)
@@ -109,35 +119,148 @@ class OpenAIChat:
             "base_url": self.base_url,
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
+            "reasoning_effort": self.reasoning_effort,
+            "seed": self.seed,
         }
 
     def complete(self, messages: Sequence[Message]) -> Reply:
-        payload = {
+        payload: dict[str, Any] = {
             "model": self.model,
             "messages": list(messages),
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
         }
-        headers = {"Authorization": f"Bearer {self.api_key}", "Accept": "application/json"}
+        if self.reasoning_effort is not None:
+            payload["reasoning_effort"] = self.reasoning_effort
+        if self.seed is not None:
+            payload["seed"] = self.seed
         url = f"{self.base_url.rstrip('/')}/chat/completions"
         start = time.monotonic()
-        for attempt in range(self.retries):
-            sent = time.monotonic()
-            response = self.session.post(url, json=payload, headers=headers, timeout=self.timeout)
-            if response.status_code in _RETRY_STATUSES:
-                time.sleep(_retry_wait(response, attempt))
-                continue
-            if response.status_code >= 400:
-                body = response.text[:_ERROR_BODY_CHARS]
-                raise ChatError(f"{self.model}: HTTP {response.status_code}: {body}")
-            body = response.json()
-            message = body["choices"][0]["message"]
-            text, thinking = split_thinking(message.get("content") or "")
-            apart = [message[name] for name in _REASONING_FIELDS if message.get(name)]
-            reasoning = "\n\n".join([*apart, *([thinking] if thinking else [])])
-            now = time.monotonic()
-            return Reply(text, reasoning or None, body, now - start, attempt + 1, now - sent)
-        raise ChatError(f"{self.model}: still rate-limited or failing after {self.retries} tries")
+        body, attempts, request_seconds = _post_json(
+            self.session, url, payload, self.api_key, self.model, self.retries, self.timeout
+        )
+        message = body["choices"][0]["message"]
+        text, thinking = split_thinking(message.get("content") or "")
+        apart = [message[name] for name in _REASONING_FIELDS if message.get(name)]
+        reasoning = "\n\n".join([*apart, *([thinking] if thinking else [])])
+        return Reply(text, reasoning or None, body, time.monotonic() - start, attempts, request_seconds)
+
+
+@dataclass(frozen=True)
+class ResponsesChat:
+    """A model behind OpenAI's ``/responses`` endpoint, which is the only one Codex models serve.
+
+    System messages become ``instructions``; the rest become input items. Retries as `OpenAIChat`.
+    Nothing is stored at OpenAI (``store: false``), so every call sends the whole conversation.
+    """
+
+    model: str
+    base_url: str
+    api_key: str = field(repr=False)
+    max_tokens: int = 16384
+    """Sent as ``max_output_tokens``; covers the reasoning tokens too."""
+    reasoning_effort: str | None = None
+    """Sent as ``reasoning.effort``, e.g. "low", only when set."""
+    retries: int = 6
+    timeout: float = 300.0
+    session: requests.Session = field(default_factory=requests.Session, repr=False, compare=False)
+
+    def recipe(self) -> dict[str, Any]:
+        return {
+            "api": "responses",
+            "model": self.model,
+            "base_url": self.base_url,
+            "max_tokens": self.max_tokens,
+            "reasoning_effort": self.reasoning_effort,
+        }
+
+    def complete(self, messages: Sequence[Message]) -> Reply:
+        instructions = "\n\n".join(message_text(m["content"]) for m in messages if m["role"] == "system")
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "input": [_responses_item(m) for m in messages if m["role"] != "system"],
+            "max_output_tokens": self.max_tokens,
+            "store": False,
+        }
+        if instructions:
+            payload["instructions"] = instructions
+        if self.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.reasoning_effort}
+        url = f"{self.base_url.rstrip('/')}/responses"
+        start = time.monotonic()
+        body, attempts, request_seconds = _post_json(
+            self.session, url, payload, self.api_key, self.model, self.retries, self.timeout
+        )
+        if body.get("status") == "failed":
+            raise ChatError(f"{self.model}: response failed: {body.get('error')}")
+        texts = [
+            part["text"]
+            for item in body.get("output", [])
+            if item.get("type") == "message"
+            for part in item.get("content", [])
+            if part.get("type") == "output_text"
+        ]
+        summaries = [
+            part["text"]
+            for item in body.get("output", [])
+            if item.get("type") == "reasoning"
+            for part in item.get("summary", [])
+            if part.get("type") == "summary_text"
+        ]
+        text, thinking = split_thinking("".join(texts))
+        reasoning = "\n\n".join([*summaries, *([thinking] if thinking else [])])
+        return Reply(text, reasoning or None, body, time.monotonic() - start, attempts, request_seconds)
+
+
+def message_text(content: str | list[Message]) -> str:
+    """The text of a message's content, dropping any images."""
+    if isinstance(content, str):
+        return content
+    return "\n".join(part["text"] for part in content if part["type"] == "text")
+
+
+def _responses_item(message: Message) -> Message:
+    """One chat message as a Responses input item: text and images typed by who wrote them."""
+    role = message["role"]
+    text_type = "output_text" if role == "assistant" else "input_text"
+    content = message["content"]
+    if isinstance(content, str):
+        return {"role": role, "content": [{"type": text_type, "text": content}]}
+    parts: list[Message] = []
+    for part in content:
+        if part["type"] == "text":
+            parts.append({"type": text_type, "text": part["text"]})
+        elif part["type"] == "image_url":
+            parts.append({"type": "input_image", "image_url": part["image_url"]["url"]})
+        else:
+            raise ValueError(f"unsupported content part {part['type']!r}: expected text or image_url")
+    return {"role": role, "content": parts}
+
+
+def _post_json(
+    session: requests.Session,
+    url: str,
+    payload: dict[str, Any],
+    api_key: str,
+    model: str,
+    retries: int,
+    timeout: float,
+) -> tuple[dict[str, Any], int, float]:
+    """POST ``payload``, retrying rate limits and server errors.
+
+    Returns the JSON body, the number of attempts, and the seconds of the request that was answered.
+    """
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+    for attempt in range(retries):
+        sent = time.monotonic()
+        response = session.post(url, json=payload, headers=headers, timeout=timeout)
+        if response.status_code in _RETRY_STATUSES:
+            time.sleep(_retry_wait(response, attempt))
+            continue
+        if response.status_code >= 400:
+            raise ChatError(f"{model}: HTTP {response.status_code}: {response.text[:_ERROR_BODY_CHARS]}")
+        return response.json(), attempt + 1, time.monotonic() - sent
+    raise ChatError(f"{model}: still rate-limited or failing after {retries} tries")
 
 
 def _retry_wait(response: requests.Response, attempt: int) -> float:

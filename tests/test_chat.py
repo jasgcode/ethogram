@@ -5,7 +5,16 @@ import numpy as np
 import pytest
 
 from harness import chat as chat_module
-from harness.chat import ChatError, OpenAIChat, Reply, ScriptedChat, SlowedChat, llm_query_tool, split_thinking
+from harness.chat import (
+    ChatError,
+    OpenAIChat,
+    Reply,
+    ResponsesChat,
+    ScriptedChat,
+    SlowedChat,
+    llm_query_tool,
+    split_thinking,
+)
 from harness.images import ImageSettings
 
 
@@ -110,6 +119,61 @@ def test_the_client_gives_up_after_its_retries():
     endpoint = FakeEndpoint([_rate_limited(), _rate_limited()])
     with pytest.raises(ChatError, match="after 2 tries"):
         _chat(endpoint, retries=2).complete([])
+
+
+def test_reasoning_effort_and_seed_are_sent_only_when_set():
+    endpoint = FakeEndpoint([_reply("a"), _reply("b")])
+    _chat(endpoint).complete([])
+    tuned = OpenAIChat(
+        model="m", base_url="http://host/v1", api_key="k", reasoning_effort="low", seed=0, session=endpoint
+    )
+    tuned.complete([])
+    plain, sent = (r["json"] for r in endpoint.requests)
+    assert "reasoning_effort" not in plain and "seed" not in plain
+    assert sent["reasoning_effort"] == "low" and sent["seed"] == 0
+    assert tuned.recipe()["reasoning_effort"] == "low" and tuned.recipe()["seed"] == 0
+
+
+IMAGE_URL = "data:image/jpeg;base64,AAAA"
+CONVERSATION = [
+    {"role": "system", "content": "you drive an arm"},
+    {
+        "role": "user",
+        "content": [{"type": "image_url", "image_url": {"url": IMAGE_URL}}, {"type": "text", "text": "go"}],
+    },
+    {"role": "assistant", "content": "```repl\nprint(1)\n```"},
+    {"role": "user", "content": "[step 1 ok]\n1"},
+]
+
+
+def _responses_reply(*texts: str) -> FakeResponse:
+    reasoning = {"type": "reasoning", "summary": []}
+    message = {"type": "message", "content": [{"type": "output_text", "text": t} for t in texts]}
+    return FakeResponse(200, {"status": "completed", "output": [reasoning, message]})
+
+
+def test_responses_sends_system_as_instructions_and_types_each_part_by_its_author():
+    endpoint = FakeEndpoint([_responses_reply("```repl\n", "done()\n```")])
+    chat = ResponsesChat(model="m", base_url="http://host/v1/", api_key="k", reasoning_effort="low", session=endpoint)
+    assert chat.complete(CONVERSATION).text == "```repl\ndone()\n```"
+    sent = endpoint.requests[0]
+    assert sent["url"] == "http://host/v1/responses"
+    body = sent["json"]
+    assert body["instructions"] == "you drive an arm"
+    assert body["reasoning"] == {"effort": "low"} and body["store"] is False
+    assert [item["role"] for item in body["input"]] == ["user", "assistant", "user"]
+    assert body["input"][0]["content"] == [
+        {"type": "input_image", "image_url": IMAGE_URL},
+        {"type": "input_text", "text": "go"},
+    ]
+    assert body["input"][1]["content"] == [{"type": "output_text", "text": "```repl\nprint(1)\n```"}]
+
+
+def test_a_failed_response_raises_with_its_error():
+    endpoint = FakeEndpoint([FakeResponse(200, {"status": "failed", "error": {"code": "server_error"}})])
+    chat = ResponsesChat(model="m", base_url="http://host/v1", api_key="k", session=endpoint)
+    with pytest.raises(ChatError, match="server_error"):
+        chat.complete(CONVERSATION)
 
 
 def test_the_recipe_and_the_repr_leave_out_the_api_key():
