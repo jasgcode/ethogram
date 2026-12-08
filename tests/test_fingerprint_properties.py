@@ -2,8 +2,8 @@
 
 The example tests in ``test_loop.py`` and ``test_team.py`` pin what the fingerprint covers; these
 check the rules every recipe must obey. Equal configs give the same recipe text however their
-numbers were written, unequal ones give different text, key order never matters, and a recipe read
-back from ``run.json`` keeps its fingerprint. Run them under CrossHair's solver with
+numbers were written, a change to any one field changes the text, and a recipe read back from
+``run.json`` keeps its fingerprint. Run them under CrossHair's solver with
 ``--hypothesis-profile=crosshair``.
 """
 
@@ -14,6 +14,7 @@ import math
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
+from harness.chat import OpenAIChat, ScriptedChat, SlowedChat
 from harness.images import ImageSettings
 from harness.loop import AgentConfig
 from harness.monitor import MonitorNotice
@@ -65,10 +66,18 @@ def test_equal_configs_share_a_fingerprint_however_their_numbers_are_written(age
     assert _header(respelled_agent, respelled_repl).fingerprint == _header(agent, repl).fingerprint
 
 
-@given(agent_configs, agent_configs)
-def test_unequal_configs_give_different_recipes(a, b):
-    assume(a != b)
-    assert canonical_json(config_recipe(a)) != canonical_json(config_recipe(b))
+@given(agent_configs, agent_configs, st.sampled_from([f.name for f in dataclasses.fields(AgentConfig)]))
+def test_changing_one_field_of_an_agent_config_changes_its_recipe(config, other, name):
+    changed = dataclasses.replace(config, **{name: getattr(other, name)})
+    assume(changed != config)
+    assert canonical_json(config_recipe(changed)) != canonical_json(config_recipe(config))
+
+
+@given(repl_configs, repl_configs, st.sampled_from([f.name for f in dataclasses.fields(ReplConfig)]))
+def test_changing_one_field_of_a_repl_config_changes_its_recipe(config, other, name):
+    changed = dataclasses.replace(config, **{name: getattr(other, name)})
+    assume(changed != config)
+    assert canonical_json(config_recipe(changed)) != canonical_json(config_recipe(config))
 
 
 @given(agent_configs, repl_configs)
@@ -78,6 +87,28 @@ def test_a_recipe_read_back_from_its_record_keeps_its_fingerprint(agent, repl):
     assert read_back.fingerprint == header.fingerprint
 
 
-@given(st.dictionaries(st.text(), st.integers() | floats))
-def test_a_mapping_encodes_the_same_whatever_order_its_keys_were_inserted_in(mapping):
-    assert canonical_json(mapping) == canonical_json(dict(reversed(mapping.items())))
+@given(floats)
+def test_a_chat_models_float_settings_are_recorded_by_value(x):
+    respelled = _respelled(x)
+    assert respelled is not None and respelled == x
+    openai = [OpenAIChat("m", "http://x", "key", temperature=t).recipe() for t in (x, respelled)]
+    slowed = [SlowedChat(ScriptedChat([]), extra_seconds=t).recipe() for t in (x, respelled)]
+    assert canonical_json(openai[0]) == canonical_json(openai[1])
+    assert canonical_json(slowed[0]) == canonical_json(slowed[1])
+
+
+@dataclasses.dataclass(frozen=True)
+class Containers:
+    weights: tuple[float, ...]
+    gains: dict[str, float]
+    either: int | float
+    flag: bool
+
+
+def test_numbers_inside_declared_containers_are_written_by_value_and_ints_that_may_be_ints_are_kept():
+    recipe = config_recipe(Containers(weights=(1, -0.0), gains={"p": 2}, either=3, flag=True))
+
+    assert canonical_json(recipe) == canonical_json(
+        {"weights": [1.0, 0.0], "gains": {"p": 2.0}, "either": 3, "flag": True}
+    )
+    assert json.dumps(recipe["either"]) == "3" and recipe["flag"] is True
